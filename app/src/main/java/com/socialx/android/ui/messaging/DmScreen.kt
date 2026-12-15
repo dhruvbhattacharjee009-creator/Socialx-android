@@ -161,7 +161,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
  var messageSearchOpen by remember{mutableStateOf(false)}
  var messageQuery by remember{mutableStateOf("")}
  val context= LocalContext.current
- val themes=listOf("Classic" to 0xFF6750A4L,"Ocean" to 0xFF176B87L,"Sunset" to 0xFFB65345L,"Forest" to 0xFF347653L,"Rose" to 0xFFB64F78L,"Midnight" to 0xFF394867L)
+ val themes=listOf("Classic" to 0xFF6750A4L,"Ocean" to 0xFF176B87L,"Sunset" to 0xFFB65345L,"Forest" to 0xFF347653L,"Rose" to 0xFFB64F78L,"Midnight" to 0xFF394867L,"DOOMSDAY" to 0xFFB84632L)
  var themeColor by remember(conversation.id){mutableLongStateOf(context.getSharedPreferences("socialx_chat_themes",0).getLong(conversation.id,0xFF6750A4L))}
  val accent=Color(themeColor)
  val scope= rememberCoroutineScope();val listState= rememberLazyListState()
@@ -233,11 +233,18 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
  }
  if(themePicker)AlertDialog(onDismissRequest={themePicker=false},title={Text("Chat theme")},text={
   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-   Text("Choose an accent for this conversation. It is saved on this device.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   Text("Choose a look for this conversation. Themes are saved on this device.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   Surface(color=Color(0xFF171313),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){
+    Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
+     Row(verticalAlignment=Alignment.CenterVertically){Text("DOOMSDAY",color=Color(0xFFFF765C),fontWeight=FontWeight.Black,letterSpacing=2.sp);Spacer(Modifier.weight(1f));Surface(color=Color(0xFFB84632),shape=RoundedCornerShape(50)){Text("LIMITED DROP",modifier=Modifier.padding(horizontal=8.dp,vertical=4.dp),color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold)}}
+     Text("AFTER THE SIGNAL.",color=Color.White,fontWeight=FontWeight.Bold)
+     Text("A SOCIALX limited-edition night mode. Explore the mystery.",color=Color(0xFFB8A9A5),style=MaterialTheme.typography.bodySmall)
+    }
+   }
    themes.forEach{(name,value)->
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable{themeColor=value;context.getSharedPreferences("socialx_chat_themes",0).edit().putLong(conversation.id,value).apply();themePicker=false}.padding(10.dp),verticalAlignment=Alignment.CenterVertically){
      Box(Modifier.size(28.dp).clip(CircleShape).background(Color(value)))
-     Spacer(Modifier.width(12.dp));Text(name,modifier=Modifier.weight(1f),fontWeight=FontWeight.Medium)
+     Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(name,fontWeight=FontWeight.Medium);if(name=="DOOMSDAY")Text("Exclusive SOCIALX edition",fontSize=10.sp,color=Color(0xFFB84632))}
      if(themeColor==value)Icon(Icons.Default.Check,"Selected",tint=Color(value))
     }
    }
