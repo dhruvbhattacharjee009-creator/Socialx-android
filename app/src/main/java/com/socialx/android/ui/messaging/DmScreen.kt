@@ -197,6 +197,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
     items(messages,key={it.id}){m->
      val mine=m.senderId==user.id
      Column(Modifier.fillMaxWidth(),horizontalAlignment=if(mine)Alignment.End else Alignment.Start){
+      if(!mine && conversation.type=="group")Text(m.senderName?: "Group member",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(start=36.dp,bottom=3.dp))
       Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start){
        if(!mine){Avatar(m.senderAvatarUrl,m.senderName?:title,28);Spacer(Modifier.width(7.dp))}
        Surface(color=if(mine)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=if(mine)18.dp else 5.dp,bottomEnd=if(mine)5.dp else 18.dp),modifier=Modifier.widthIn(max=300.dp).combinedClickable(onClick={},onLongClick={if(mine)selectedMessage=m})){
