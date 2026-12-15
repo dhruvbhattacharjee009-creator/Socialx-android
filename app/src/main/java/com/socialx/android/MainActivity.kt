@@ -140,14 +140,28 @@ class MainActivity:ComponentActivity(){
    )
    if(accountSettingsOpen)AlertDialog(
    onDismissRequest={if(!deleteBusy)accountSettingsOpen=false},
-   title={Text("Account settings")},
-   text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-    Text("Manage your SOCIALX account. Password reset is available from the sign-in screen.")
-    Text("Delete account",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.error)
-    Text("This permanently removes your profile, posts, connections and messages. This cannot be undone.",style=MaterialTheme.typography.bodySmall)
-    OutlinedTextField(deletePassword,{deletePassword=it;deleteError=null},label={Text("Current password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
-    OutlinedTextField(deleteConfirmation,{deleteConfirmation=it;deleteError=null},label={Text("Type DELETE to confirm")},singleLine=true,modifier=Modifier.fillMaxWidth())
-    if(deleteError!=null)Text(deleteError!!,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+   title={Column(verticalArrangement=Arrangement.spacedBy(4.dp)){Text("Settings & privacy",fontSize=22.sp,fontWeight=FontWeight.Bold);Text("Make SOCIALX yours.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}},
+   text={Column(Modifier.heightIn(max=520.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.55f)){
+     Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+      Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Contrast,null);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("Appearance",fontWeight=FontWeight.SemiBold);Text("Switch between SOCIALX black and white.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};TextButton(onClick=onThemeToggle){Text("Switch")}}
+      HorizontalDivider()
+      Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.AutoAwesome,null);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("Xylo app guide",fontWeight=FontWeight.SemiBold);Text("Revisit the interactive app tour.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};TextButton(onClick={accountSettingsOpen=false;guideStep=0;guideOpen=true}){Text("Open")}}
+      HorizontalDivider()
+      Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Chat,null);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text("Messaging",fontWeight=FontWeight.SemiBold);Text("Themes, nicknames and read receipts.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};TextButton(onClick={accountSettingsOpen=false;selected=Destination.Messages}){Text("Open")}}
+     }
+    }
+    Text("ACCOUNT",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.Bold)
+    Text("Password reset is available from the sign-in screen. Your account stays connected to the existing SOCIALX service.")
+    Surface(shape=RoundedCornerShape(18.dp),color=MaterialTheme.colorScheme.errorContainer.copy(alpha=.35f)){
+     Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+      Text("Delete account",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.error)
+      Text("Permanently remove your account. This action cannot be undone.",style=MaterialTheme.typography.bodySmall)
+      OutlinedTextField(deletePassword,{deletePassword=it;deleteError=null},label={Text("Current password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+      OutlinedTextField(deleteConfirmation,{deleteConfirmation=it;deleteError=null},label={Text("Type DELETE to confirm")},singleLine=true,modifier=Modifier.fillMaxWidth())
+      if(deleteError!=null)Text(deleteError!!,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+     }
+    }
    }},
    confirmButton={TextButton(enabled=!deleteBusy&&deletePassword.length>=10&&deleteConfirmation=="DELETE",onClick={scope.launch{deleteBusy=true;deleteError=null;try{val r=api.deleteAccount(mapOf("password" to deletePassword,"confirmation" to deleteConfirmation));if(r.isSuccessful){ApiClient.clearSession();onSignedOut()}else deleteError=r.errorText()}catch(_:Exception){deleteError="Couldn't delete the account. Check your connection and try again."};deleteBusy=false}}){if(deleteBusy)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)else Text("Permanently delete",color=MaterialTheme.colorScheme.error)}},
    dismissButton={TextButton(enabled=!deleteBusy,onClick={accountSettingsOpen=false}){Text("Cancel")}}
