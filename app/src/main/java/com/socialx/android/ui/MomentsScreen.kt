@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
  fun refresh(){scope.launch{loading=true;error=null;try{val r=api.moments();if(r.isSuccessful)moments=r.body()?.moments.orEmpty()else error=r.errorText()}catch(_:Exception){error="Couldn't load Moments."};loading=false}}
  LaunchedEffect(Unit){refresh()}
  Column(Modifier.fillMaxSize().padding(horizontal=16.dp)){
-  Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Moments",fontSize=26.sp,fontWeight=FontWeight.Bold);Text("Quick updates · disappear after 24 hours",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};IconButton(onClick={refresh}){Icon(Icons.Default.Refresh,"Refresh Moments")}}
+  Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Moments",fontSize=26.sp,fontWeight=FontWeight.Bold);Text("Quick updates · disappear after 24 hours",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};IconButton(onClick={refresh()}){Icon(Icons.Default.Refresh,"Refresh Moments")}}
   Card(shape=RoundedCornerShape(20.dp)){Column(Modifier.fillMaxWidth().padding(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
    Text("Share a moment",fontWeight=FontWeight.SemiBold)
    OutlinedTextField(draft,{draft=it.take(800);notice=null},modifier=Modifier.fillMaxWidth(),placeholder={Text("A quick update from your day…")},maxLines=4)
