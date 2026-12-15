@@ -161,7 +161,8 @@ private fun NewMessageScreen(api:SocialXApi,onBack:()->Unit,onOpened:(String)->U
 @OptIn(ExperimentalFoundationApi::class)
 private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBack:()->Unit){
  var conversation by remember{mutableStateOf(initial)}
- var messages by remember{mutableStateOf<List<MessageDto>>(emptyList())}\n var showingLocalCache by remember{mutableStateOf(false)}
+ var messages by remember{mutableStateOf<List<MessageDto>>(emptyList())}
+ var showingLocalCache by remember{mutableStateOf(false)}
  var draft by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)}
  var sending by remember{mutableStateOf(false)};var error by remember{mutableStateOf<String?>(null)}
  var nickname by remember{mutableStateOf<String?>(null)};var nicknameDialog by remember{mutableStateOf(false)};var nicknameInput by remember{mutableStateOf("")}
@@ -240,7 +241,8 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
     }
    }
   }
-  if(showingLocalCache)Text("Showing saved messages · syncing when connected",style=MaterialTheme.typography.labelSmall,color=if(doomsday)goldText else MaterialTheme.colorScheme.primary,modifier=Modifier.padding(horizontal=14.dp,vertical=3.dp))\n  if(error!=null&&messages.isNotEmpty())Text(error!!,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=14.dp))
+  if(showingLocalCache)Text("Showing saved messages · syncing when connected",style=MaterialTheme.typography.labelSmall,color=if(doomsday)goldText else MaterialTheme.colorScheme.primary,modifier=Modifier.padding(horizontal=14.dp,vertical=3.dp))
+  if(error!=null&&messages.isNotEmpty())Text(error!!,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=14.dp))
   Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.Bottom){
    OutlinedTextField(draft,{if(it.length<=4000)draft=it},placeholder={Text("Message…")},maxLines=5,shape=RoundedCornerShape(24.dp),modifier=Modifier.weight(1f),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={scope.launch{send()}}))
    Spacer(Modifier.width(8.dp))
