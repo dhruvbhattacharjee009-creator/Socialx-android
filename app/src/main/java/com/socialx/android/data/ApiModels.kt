@@ -53,3 +53,14 @@ data class MemberDto(
     @SerializedName("is_following") val isFollowing: Boolean = false
 )
 data class FollowResponse(val following: Boolean = false, val error: String? = null)
+
+data class CommentsResponse(val comments: List<CommentDto> = emptyList(), val error: String? = null)
+data class CommentDto(
+    val id: String,
+    val content: String,
+    @SerializedName("created_at") val createdAt: String? = null,
+    @SerializedName("author_name") val authorName: String? = null,
+    val handle: String? = null
+)
+data class NewCommentResponse(val comment: CommentDto? = null, val error: String? = null)
+data class RepostResponse(val reposted: Boolean = false, val count: Int = 0, val error: String? = null)

@@ -108,13 +108,36 @@ class MainActivity:ComponentActivity(){
    posts.isEmpty()->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text("No posts here yet. Share the first update.")}
    else->LazyColumn(contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){items(posts,key={it.feedItemId?:it.id}){post->
     var liked by remember(post.id){mutableStateOf(post.liked)};var likes by remember(post.id){mutableIntStateOf(post.likes)}
-    PostCard(post,liked,likes){scope.launch{try{val r=api.like(post.id);if(r.isSuccessful){liked=(r.body()?.get("liked") as? Boolean)?:!liked;likes=(r.body()?.get("likes") as? Number)?.toInt()?:likes}}catch(_:Exception){}}}
+    PostCard(api,post,liked,likes){scope.launch{try{val r=api.like(post.id);if(r.isSuccessful){liked=(r.body()?.get("liked") as? Boolean)?:!liked;likes=(r.body()?.get("likes") as? Number)?.toInt()?:likes}}catch(_:Exception){}}}
    }}
   }
  }
 }
 
-@Composable private fun PostCard(post:PostDto,liked:Boolean,likes:Int,onLike:()->Unit){
+@Composable private fun PostCard(api:SocialXApi,post:PostDto,liked:Boolean,likes:Int,onLike:()->Unit){
+ var reposted by remember(post.id){mutableStateOf(post.reposted)}
+ var repostCount by remember(post.id){mutableIntStateOf(post.repostCount)}
+ var commentCount by remember(post.id){mutableIntStateOf(post.comments)}
+ var showComments by remember{mutableStateOf(false)}
+ var comments by remember{mutableStateOf<List<CommentDto>>(emptyList())}
+ var commentsLoading by remember{mutableStateOf(false)}
+ var commentDraft by remember{mutableStateOf("")}
+ var commentError by remember{mutableStateOf<String?>(null)}
+ var sendingComment by remember{mutableStateOf(false)}
+ val scope= rememberCoroutineScope()
+ suspend fun loadComments(){
+  commentsLoading=true;commentError=null
+  try{val r=api.comments(post.id);if(r.isSuccessful)comments=r.body()?.comments.orEmpty()else commentError=r.errorText()}
+  catch(_:Exception){commentError="Couldn't load comments."}
+  commentsLoading=false
+ }
+ suspend fun sendComment(){
+  if(commentDraft.isBlank()||sendingComment)return
+  sendingComment=true;commentError=null
+  try{val r=api.addComment(post.id,mapOf("content" to commentDraft.trim()));if(r.isSuccessful){commentDraft="";commentCount+=1;loadComments()}else commentError=r.errorText()}
+  catch(_:Exception){commentError="Couldn't publish your comment."}
+  sendingComment=false
+ }
  Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
   Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
    Row(verticalAlignment=Alignment.CenterVertically){
@@ -128,11 +151,29 @@ class MainActivity:ComponentActivity(){
    HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
    Row(verticalAlignment=Alignment.CenterVertically){
     TextButton(onClick=onLike){Icon(if(liked)Icons.Default.Favorite else Icons.Default.FavoriteBorder,null,tint=if(liked)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.width(5.dp));Text(likes.toString())}
-    Spacer(Modifier.width(10.dp));Icon(Icons.Default.ModeComment,null,tint=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.width(5.dp));Text(post.comments.toString())
-    Spacer(Modifier.width(18.dp));Icon(Icons.Default.Repeat,null,tint=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.width(5.dp));Text(post.repostCount.toString())
+    TextButton(onClick={showComments=true;scope.launch{loadComments()}}){Icon(Icons.Default.ModeComment,null);Spacer(Modifier.width(5.dp));Text(commentCount.toString())}
+    TextButton(onClick={scope.launch{try{val r=if(reposted)api.removeRepost(post.id)else api.repost(post.id,mapOf("note" to ""));if(r.isSuccessful){reposted=r.body()?.reposted?:!reposted;repostCount=r.body()?.count?:repostCount}}catch(_:Exception){}}}){Icon(Icons.Default.Repeat,null,tint=if(reposted)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.width(5.dp));Text(repostCount.toString())}
    }
   }
  }
+ if(showComments)AlertDialog(onDismissRequest={showComments=false},title={Text("Comments · $commentCount")},text={
+  Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+   when{
+    commentsLoading&&comments.isEmpty()->Box(Modifier.fillMaxWidth().height(100.dp),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+    comments.isEmpty()->Text("No comments yet. Start the conversation.",color=MaterialTheme.colorScheme.onSurfaceVariant)
+    else->LazyColumn(Modifier.fillMaxWidth().heightIn(max=240.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+     items(comments,key={it.id}){comment->
+      Column(verticalArrangement=Arrangement.spacedBy(2.dp)){
+       Row(verticalAlignment=Alignment.CenterVertically){Text(comment.authorName?:"SOCIALX member",fontWeight=FontWeight.SemiBold);Spacer(Modifier.width(6.dp));Text("@"+(comment.handle?:"member"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+       Text(comment.content,style=MaterialTheme.typography.bodyMedium)
+      }
+     }
+    }
+   }
+   if(commentError!=null)Text(commentError!!,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+   OutlinedTextField(commentDraft,{commentDraft=it.take(1000)},modifier=Modifier.fillMaxWidth(),placeholder={Text("Write a comment…")},maxLines=3)
+  }
+ },confirmButton={TextButton(enabled=commentDraft.isNotBlank()&&!sendingComment,onClick={scope.launch{sendComment()}}){if(sendingComment)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)else Text("Send")}},dismissButton={TextButton(onClick={showComments=false}){Text("Close")}})
 }
 
 @Composable private fun ExploreScreen(api:SocialXApi){
