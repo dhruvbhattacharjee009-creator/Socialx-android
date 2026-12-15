@@ -19,6 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.paint
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
@@ -165,7 +168,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
  var themeColor by remember(conversation.id){mutableLongStateOf(context.getSharedPreferences("socialx_chat_themes",0).getLong(conversation.id,0xFF6750A4L))}
  val accent=Color(themeColor)
  val doomsday=themeColor==0xFFC49A52L
- val chatBackground=if(doomsday)Color(0xFF130F0A) else MaterialTheme.colorScheme.background
+ val chatBackground=if(doomsday)Color(0x99130F0A) else MaterialTheme.colorScheme.background
  val goldText=Color(0xFFE8C98A)
  val emeraldBubble=Color(0xFF183B2B)
  val scope= rememberCoroutineScope();val listState= rememberLazyListState()
@@ -194,8 +197,8 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
   catch(_:Exception){error="Message not sent. Check your connection."}
   sending=false
  }
- Column(Modifier.fillMaxSize().background(chatBackground)){
-  Row(Modifier.fillMaxWidth().background(if(doomsday)Color(0xFF21170D) else chatBackground).padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
+ Column(Modifier.fillMaxSize().then(if(doomsday)Modifier.paint(painterResource(com.socialx.android.R.drawable.doomsday_wallpaper),contentScale=ContentScale.Crop) else Modifier).background(chatBackground)){
+  Row(Modifier.fillMaxWidth().background(if(doomsday)Color(0xBB21170D) else chatBackground).padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
    IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")}
    if(conversation.type=="group")Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Icon(Icons.Default.Groups,null,tint=MaterialTheme.colorScheme.onPrimaryContainer)}else Avatar(peer?.avatarUrl,title,42)
    Spacer(Modifier.width(10.dp))
@@ -206,13 +209,13 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
   }
   if(messageSearchOpen)OutlinedTextField(messageQuery,{messageQuery=it},modifier=Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=6.dp),singleLine=true,placeholder={Text("Search in this conversation")},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={IconButton(onClick={messageQuery="";messageSearchOpen=false}){Icon(Icons.Default.Close,"Close search")}})
   HorizontalDivider()
-  Row(Modifier.fillMaxWidth().background(if(doomsday)Color(0xFF2A2115) else MaterialTheme.colorScheme.secondaryContainer.copy(alpha=.55f)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Timer,null,modifier=Modifier.size(16.dp),tint=if(doomsday)goldText else MaterialTheme.colorScheme.onSecondaryContainer);Spacer(Modifier.width(7.dp));Text("Messages disappear after 72 hours",style=MaterialTheme.typography.labelSmall,color=if(doomsday)goldText else MaterialTheme.colorScheme.onSecondaryContainer)}
+  Row(Modifier.fillMaxWidth().background(if(doomsday)Color(0xAA2A2115) else MaterialTheme.colorScheme.secondaryContainer.copy(alpha=.55f)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Timer,null,modifier=Modifier.size(16.dp),tint=if(doomsday)goldText else MaterialTheme.colorScheme.onSecondaryContainer);Spacer(Modifier.width(7.dp));Text("Messages disappear after 72 hours",style=MaterialTheme.typography.labelSmall,color=if(doomsday)goldText else MaterialTheme.colorScheme.onSecondaryContainer)}
   when{
    loading&&messages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
    error!=null&&messages.isEmpty()->Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.CloudOff,null,tint=MaterialTheme.colorScheme.error,modifier=Modifier.size(40.dp));Text(error!!,color=MaterialTheme.colorScheme.error);TextButton(onClick={scope.launch{loading=true;load()}}){Text("Try again")}}
    messages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Avatar(peer?.avatarUrl,title,68);Spacer(Modifier.height(12.dp));Text("You're connected",fontWeight=FontWeight.Bold,fontSize=20.sp);Text("Send a message to start chatting.",color=MaterialTheme.colorScheme.onSurfaceVariant)}}
    filteredMessages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(if(messageQuery.isBlank())"No messages yet" else "No messages found.",color=MaterialTheme.colorScheme.onSurfaceVariant)}
-   else->LazyColumn(Modifier.weight(1f).fillMaxWidth().background(if(doomsday)Color(0xFF17130D) else accent.copy(alpha=.035f)),state=listState,contentPadding=PaddingValues(horizontal=14.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+   else->LazyColumn(Modifier.weight(1f).fillMaxWidth().background(if(doomsday)Color(0x8817130D) else accent.copy(alpha=.035f)),state=listState,contentPadding=PaddingValues(horizontal=14.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
     items(filteredMessages,key={it.id}){m->
      val mine=m.senderId==user.id
      Column(Modifier.fillMaxWidth(),horizontalAlignment=if(mine)Alignment.End else Alignment.Start){
