@@ -44,6 +44,7 @@ fun DmScreen(api:SocialXApi,currentUser:UserDto){
 private fun InboxScreen(api:SocialXApi,onNew:()->Unit,onOpen:(ConversationDto)->Unit){
  var conversations by remember{mutableStateOf<List<ConversationDto>>(emptyList())}
  var query by remember{mutableStateOf("")}
+ var inboxFilter by remember{mutableStateOf("all")}
  val visibleConversations = conversations.filter { c ->
   val peer = c.participants.firstOrNull()
   val name = peer?.nickname?.takeIf { it.isNotBlank() } ?: peer?.name ?: c.title.orEmpty()
