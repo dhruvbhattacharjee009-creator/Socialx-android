@@ -161,9 +161,13 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
  var messageSearchOpen by remember{mutableStateOf(false)}
  var messageQuery by remember{mutableStateOf("")}
  val context= LocalContext.current
- val themes=listOf("Classic" to 0xFF6750A4L,"Ocean" to 0xFF176B87L,"Sunset" to 0xFFB65345L,"Forest" to 0xFF347653L,"Rose" to 0xFFB64F78L,"Midnight" to 0xFF394867L,"DOOMSDAY" to 0xFFB84632L)
+ val themes=listOf("Classic" to 0xFF6750A4L,"Ocean" to 0xFF176B87L,"Sunset" to 0xFFB65345L,"Forest" to 0xFF347653L,"Rose" to 0xFFB64F78L,"Midnight" to 0xFF394867L,"DOOMSDAY" to 0xFFC49A52L)
  var themeColor by remember(conversation.id){mutableLongStateOf(context.getSharedPreferences("socialx_chat_themes",0).getLong(conversation.id,0xFF6750A4L))}
  val accent=Color(themeColor)
+ val doomsday=themeColor==0xFFC49A52L
+ val chatBackground=if(doomsday)Color(0xFF130F0A) else MaterialTheme.colorScheme.background
+ val goldText=Color(0xFFE8C98A)
+ val emeraldBubble=Color(0xFF183B2B)
  val scope= rememberCoroutineScope();val listState= rememberLazyListState()
  val filteredMessages=messages.filter{messageQuery.isBlank()||it.content.contains(messageQuery,true)}
  val peer=conversation.participants.firstOrNull()
@@ -190,33 +194,33 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
   catch(_:Exception){error="Message not sent. Check your connection."}
   sending=false
  }
- Column(Modifier.fillMaxSize()){
-  Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
+ Column(Modifier.fillMaxSize().background(chatBackground)){
+  Row(Modifier.fillMaxWidth().background(if(doomsday)Color(0xFF21170D) else chatBackground).padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
    IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")}
    if(conversation.type=="group")Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Icon(Icons.Default.Groups,null,tint=MaterialTheme.colorScheme.onPrimaryContainer)}else Avatar(peer?.avatarUrl,title,42)
    Spacer(Modifier.width(10.dp))
-   Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=1);Text(if(conversation.type=="group")"${conversation.participants.size+1} members · Group chat" else peer?.username?.let{"@$it"}?:"SOCIALX conversation",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+   Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=1,color=if(doomsday)goldText else MaterialTheme.colorScheme.onSurface);Text(if(conversation.type=="group")"${conversation.participants.size+1} members · Group chat" else peer?.username?.let{"@$it"}?:"SOCIALX conversation",style=MaterialTheme.typography.labelSmall,color=if(doomsday)Color(0xFFB4A38A) else MaterialTheme.colorScheme.onSurfaceVariant)}
    IconButton(onClick={messageSearchOpen=!messageSearchOpen;messageQuery=""}){Icon(Icons.Default.Search,"Search messages")}
    IconButton(onClick={themePicker=true}){Icon(Icons.Default.Palette,"Chat theme")}
    if(conversation.type!="group")IconButton(onClick={nicknameInput=nickname.orEmpty();nicknameDialog=true}){Icon(Icons.Default.Edit,"Set nickname")}
   }
   if(messageSearchOpen)OutlinedTextField(messageQuery,{messageQuery=it},modifier=Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=6.dp),singleLine=true,placeholder={Text("Search in this conversation")},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={IconButton(onClick={messageQuery="";messageSearchOpen=false}){Icon(Icons.Default.Close,"Close search")}})
   HorizontalDivider()
-  Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha=.55f)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Timer,null,modifier=Modifier.size(16.dp),tint=MaterialTheme.colorScheme.onSecondaryContainer);Spacer(Modifier.width(7.dp));Text("Messages disappear after 72 hours",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSecondaryContainer)}
+  Row(Modifier.fillMaxWidth().background(if(doomsday)Color(0xFF2A2115) else MaterialTheme.colorScheme.secondaryContainer.copy(alpha=.55f)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Timer,null,modifier=Modifier.size(16.dp),tint=if(doomsday)goldText else MaterialTheme.colorScheme.onSecondaryContainer);Spacer(Modifier.width(7.dp));Text("Messages disappear after 72 hours",style=MaterialTheme.typography.labelSmall,color=if(doomsday)goldText else MaterialTheme.colorScheme.onSecondaryContainer)}
   when{
    loading&&messages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
    error!=null&&messages.isEmpty()->Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.CloudOff,null,tint=MaterialTheme.colorScheme.error,modifier=Modifier.size(40.dp));Text(error!!,color=MaterialTheme.colorScheme.error);TextButton(onClick={scope.launch{loading=true;load()}}){Text("Try again")}}
    messages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Avatar(peer?.avatarUrl,title,68);Spacer(Modifier.height(12.dp));Text("You're connected",fontWeight=FontWeight.Bold,fontSize=20.sp);Text("Send a message to start chatting.",color=MaterialTheme.colorScheme.onSurfaceVariant)}}
    filteredMessages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(if(messageQuery.isBlank())"No messages yet" else "No messages found.",color=MaterialTheme.colorScheme.onSurfaceVariant)}
-   else->LazyColumn(Modifier.weight(1f).fillMaxWidth().background(accent.copy(alpha=.035f)),state=listState,contentPadding=PaddingValues(horizontal=14.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+   else->LazyColumn(Modifier.weight(1f).fillMaxWidth().background(if(doomsday)Color(0xFF17130D) else accent.copy(alpha=.035f)),state=listState,contentPadding=PaddingValues(horizontal=14.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
     items(filteredMessages,key={it.id}){m->
      val mine=m.senderId==user.id
      Column(Modifier.fillMaxWidth(),horizontalAlignment=if(mine)Alignment.End else Alignment.Start){
       if(!mine && conversation.type=="group")Text(m.senderName?: "Group member",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(start=36.dp,bottom=3.dp))
       Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start){
        if(!mine){Avatar(m.senderAvatarUrl,m.senderName?:title,28);Spacer(Modifier.width(7.dp))}
-       Surface(color=if(mine)accent.copy(alpha=.20f) else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=if(mine)18.dp else 5.dp,bottomEnd=if(mine)5.dp else 18.dp),modifier=Modifier.widthIn(max=300.dp).combinedClickable(onClick={},onLongClick={if(mine)selectedMessage=m})){
-        Text(m.content,Modifier.padding(horizontal=14.dp,vertical=10.dp),color=MaterialTheme.colorScheme.onSurface)
+       Surface(color=if(mine)accent.copy(alpha=if(doomsday).30f else .20f) else if(doomsday)emeraldBubble else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=if(mine)18.dp else 5.dp,bottomEnd=if(mine)5.dp else 18.dp),modifier=Modifier.widthIn(max=300.dp).combinedClickable(onClick={},onLongClick={if(mine)selectedMessage=m})){
+        Text(m.content,Modifier.padding(horizontal=14.dp,vertical=10.dp),color=if(doomsday)if(mine)Color(0xFF1C160C) else Color(0xFFE5D8BD) else MaterialTheme.colorScheme.onSurface)
        }
       }
       Row(verticalAlignment=Alignment.CenterVertically){Text(timeLabel(m.createdAt),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.outline);if(mine){Spacer(Modifier.width(5.dp));Text(if(m.seen)"Seen" else "Sent",style=MaterialTheme.typography.labelSmall,color=if(m.seen)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)}}
@@ -234,17 +238,17 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
  if(themePicker)AlertDialog(onDismissRequest={themePicker=false},title={Text("Chat theme")},text={
   Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
    Text("Choose a look for this conversation. Themes are saved on this device.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-   Surface(color=Color(0xFF171313),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){
+   Surface(color=Color(0xFF1B160E),shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth()){
     Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(5.dp)){
-     Row(verticalAlignment=Alignment.CenterVertically){Text("DOOMSDAY",color=Color(0xFFFF765C),fontWeight=FontWeight.Black,letterSpacing=2.sp);Spacer(Modifier.weight(1f));Surface(color=Color(0xFFB84632),shape=RoundedCornerShape(50)){Text("LIMITED DROP",modifier=Modifier.padding(horizontal=8.dp,vertical=4.dp),color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold)}}
-     Text("AFTER THE SIGNAL.",color=Color.White,fontWeight=FontWeight.Bold)
-     Text("A SOCIALX limited-edition night mode. Explore the mystery.",color=Color(0xFFB8A9A5),style=MaterialTheme.typography.bodySmall)
+     Row(verticalAlignment=Alignment.CenterVertically){Text("DOOMSDAY",color=Color(0xFFE5C27A),fontWeight=FontWeight.Black,letterSpacing=2.sp);Spacer(Modifier.weight(1f));Surface(color=Color(0xFF31523B),shape=RoundedCornerShape(50)){Text("LIMITED DROP",modifier=Modifier.padding(horizontal=8.dp,vertical=4.dp),color=Color.White,fontSize=9.sp,fontWeight=FontWeight.Bold)}}
+     Text("THE LAST LIGHT.",color=Color(0xFFF2E5C8),fontWeight=FontWeight.Bold)
+     Text("A SOCIALX limited-edition edition inspired by ancient prophecy, golden light and the emerald guardian.",color=Color(0xFFC6B99F),style=MaterialTheme.typography.bodySmall)
     }
    }
    themes.forEach{(name,value)->
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable{themeColor=value;context.getSharedPreferences("socialx_chat_themes",0).edit().putLong(conversation.id,value).apply();themePicker=false}.padding(10.dp),verticalAlignment=Alignment.CenterVertically){
      Box(Modifier.size(28.dp).clip(CircleShape).background(Color(value)))
-     Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(name,fontWeight=FontWeight.Medium);if(name=="DOOMSDAY")Text("Exclusive SOCIALX edition",fontSize=10.sp,color=Color(0xFFB84632))}
+     Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(name,fontWeight=FontWeight.Medium);if(name=="DOOMSDAY")Text("Exclusive SOCIALX edition",fontSize=10.sp,color=Color(0xFFC49A52))}
      if(themeColor==value)Icon(Icons.Default.Check,"Selected",tint=Color(value))
     }
    }
