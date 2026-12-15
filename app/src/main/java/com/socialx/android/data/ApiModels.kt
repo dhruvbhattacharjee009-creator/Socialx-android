@@ -64,3 +64,9 @@ data class CommentDto(
 )
 data class NewCommentResponse(val comment: CommentDto? = null, val error: String? = null)
 data class RepostResponse(val reposted: Boolean = false, val count: Int = 0, val error: String? = null)
+
+data class NotificationsResponse(val notifications:List<NotificationDto> = emptyList(),val unread:Int = 0,val error:String?=null)
+data class NotificationDto(val id:String,val type:String?=null,@SerializedName("entity_id") val entityId:String?=null,@SerializedName("read_at") val readAt:String?=null,@SerializedName("created_at") val createdAt:String?=null,@SerializedName("actor_name") val actorName:String?=null,@SerializedName("actor_username") val actorUsername:String?=null)
+data class MomentsResponse(val moments:List<MomentDto> = emptyList(),val error:String?=null)
+data class CreatedMomentResponse(val moment:MomentDto?=null,val error:String?=null)
+data class MomentDto(val id:String,val content:String?=null,@SerializedName("media_url") val mediaUrl:String?=null,@SerializedName("media_type") val mediaType:String?=null,@SerializedName("created_at") val createdAt:String?=null,@SerializedName("expires_at") val expiresAt:String?=null,@SerializedName("author_id") val authorId:String?=null,@SerializedName("author_name") val authorName:String?=null,val handle:String?=null,@SerializedName("avatar_url") val avatarUrl:String?=null,@SerializedName("viewer_count") val viewerCount:Int=0,val viewed:Boolean=false,@SerializedName("reaction_count") val reactionCount:Int=0,@SerializedName("my_reaction") val myReaction:String?=null)
