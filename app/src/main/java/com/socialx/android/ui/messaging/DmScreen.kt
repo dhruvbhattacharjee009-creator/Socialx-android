@@ -22,6 +22,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.socialx.android.data.*
@@ -155,7 +157,15 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
  var sending by remember{mutableStateOf(false)};var error by remember{mutableStateOf<String?>(null)}
  var nickname by remember{mutableStateOf<String?>(null)};var nicknameDialog by remember{mutableStateOf(false)};var nicknameInput by remember{mutableStateOf("")}
  var selectedMessage by remember{mutableStateOf<MessageDto?>(null)}
+ var themePicker by remember{mutableStateOf(false)}
+ var messageSearchOpen by remember{mutableStateOf(false)}
+ var messageQuery by remember{mutableStateOf("")}
+ val context= LocalContext.current
+ val themes=listOf("Classic" to 0xFF6750A4L,"Ocean" to 0xFF176B87L,"Sunset" to 0xFFB65345L,"Forest" to 0xFF347653L,"Rose" to 0xFFB64F78L,"Midnight" to 0xFF394867L)
+ var themeColor by remember(conversation.id){mutableLongStateOf(context.getSharedPreferences("socialx_chat_themes",0).getLong(conversation.id,0xFF6750A4L))}
+ val accent=Color(themeColor)
  val scope= rememberCoroutineScope();val listState= rememberLazyListState()
+ val filteredMessages=messages.filter{messageQuery.isBlank()||it.content.contains(messageQuery,true)}
  val peer=conversation.participants.firstOrNull()
  val title=if(conversation.type=="group")conversation.title?: "Group chat" else nickname?.takeIf{it.isNotBlank()}?:peer?.nickname?.takeIf{it.isNotBlank()}?:peer?.name?: "Conversation"
  suspend fun load(){
@@ -186,23 +196,27 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
    if(conversation.type=="group")Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Icon(Icons.Default.Groups,null,tint=MaterialTheme.colorScheme.onPrimaryContainer)}else Avatar(peer?.avatarUrl,title,42)
    Spacer(Modifier.width(10.dp))
    Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=1);Text(if(conversation.type=="group")"${conversation.participants.size+1} members · Group chat" else peer?.username?.let{"@$it"}?:"SOCIALX conversation",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+   IconButton(onClick={messageSearchOpen=!messageSearchOpen;messageQuery=""}){Icon(Icons.Default.Search,"Search messages")}
+   IconButton(onClick={themePicker=true}){Icon(Icons.Default.Palette,"Chat theme")}
    if(conversation.type!="group")IconButton(onClick={nicknameInput=nickname.orEmpty();nicknameDialog=true}){Icon(Icons.Default.Edit,"Set nickname")}
   }
+  if(messageSearchOpen)OutlinedTextField(messageQuery,{messageQuery=it},modifier=Modifier.fillMaxWidth().padding(horizontal=14.dp,vertical=6.dp),singleLine=true,placeholder={Text("Search in this conversation")},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={IconButton(onClick={messageQuery="";messageSearchOpen=false}){Icon(Icons.Default.Close,"Close search")}})
   HorizontalDivider()
   Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha=.55f)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Timer,null,modifier=Modifier.size(16.dp),tint=MaterialTheme.colorScheme.onSecondaryContainer);Spacer(Modifier.width(7.dp));Text("Messages disappear after 72 hours",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSecondaryContainer)}
   when{
    loading&&messages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
    error!=null&&messages.isEmpty()->Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.CloudOff,null,tint=MaterialTheme.colorScheme.error,modifier=Modifier.size(40.dp));Text(error!!,color=MaterialTheme.colorScheme.error);TextButton(onClick={scope.launch{loading=true;load()}}){Text("Try again")}}
    messages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Avatar(peer?.avatarUrl,title,68);Spacer(Modifier.height(12.dp));Text("You're connected",fontWeight=FontWeight.Bold,fontSize=20.sp);Text("Send a message to start chatting.",color=MaterialTheme.colorScheme.onSurfaceVariant)}}
-   else->LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,contentPadding=PaddingValues(horizontal=14.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
-    items(messages,key={it.id}){m->
+   filteredMessages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Text(if(messageQuery.isBlank())"No messages yet" else "No messages found.",color=MaterialTheme.colorScheme.onSurfaceVariant)}
+   else->LazyColumn(Modifier.weight(1f).fillMaxWidth().background(accent.copy(alpha=.035f)),state=listState,contentPadding=PaddingValues(horizontal=14.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+    items(filteredMessages,key={it.id}){m->
      val mine=m.senderId==user.id
      Column(Modifier.fillMaxWidth(),horizontalAlignment=if(mine)Alignment.End else Alignment.Start){
       if(!mine && conversation.type=="group")Text(m.senderName?: "Group member",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(start=36.dp,bottom=3.dp))
       Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start){
        if(!mine){Avatar(m.senderAvatarUrl,m.senderName?:title,28);Spacer(Modifier.width(7.dp))}
-       Surface(color=if(mine)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=if(mine)18.dp else 5.dp,bottomEnd=if(mine)5.dp else 18.dp),modifier=Modifier.widthIn(max=300.dp).combinedClickable(onClick={},onLongClick={if(mine)selectedMessage=m})){
-        Text(m.content,Modifier.padding(horizontal=14.dp,vertical=10.dp),color=if(mine)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+       Surface(color=if(mine)accent.copy(alpha=.20f) else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=if(mine)18.dp else 5.dp,bottomEnd=if(mine)5.dp else 18.dp),modifier=Modifier.widthIn(max=300.dp).combinedClickable(onClick={},onLongClick={if(mine)selectedMessage=m})){
+        Text(m.content,Modifier.padding(horizontal=14.dp,vertical=10.dp),color=MaterialTheme.colorScheme.onSurface)
        }
       }
       Row(verticalAlignment=Alignment.CenterVertically){Text(timeLabel(m.createdAt),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.outline);if(mine){Spacer(Modifier.width(5.dp));Text(if(m.seen)"Seen" else "Sent",style=MaterialTheme.typography.labelSmall,color=if(m.seen)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)}}
@@ -217,6 +231,18 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
    FilledIconButton(enabled=draft.isNotBlank()&&!sending,onClick={scope.launch{send()}},modifier=Modifier.padding(bottom=4.dp).size(48.dp)){if(sending)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp)else Icon(Icons.Default.Send,"Send message")}
   }
  }
+ if(themePicker)AlertDialog(onDismissRequest={themePicker=false},title={Text("Chat theme")},text={
+  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+   Text("Choose an accent for this conversation. It is saved on this device.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   themes.forEach{(name,value)->
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).clickable{themeColor=value;context.getSharedPreferences("socialx_chat_themes",0).edit().putLong(conversation.id,value).apply();themePicker=false}.padding(10.dp),verticalAlignment=Alignment.CenterVertically){
+     Box(Modifier.size(28.dp).clip(CircleShape).background(Color(value)))
+     Spacer(Modifier.width(12.dp));Text(name,modifier=Modifier.weight(1f),fontWeight=FontWeight.Medium)
+     if(themeColor==value)Icon(Icons.Default.Check,"Selected",tint=Color(value))
+    }
+   }
+  }
+ },confirmButton={TextButton(onClick={themePicker=false}){Text("Done")}})
  if(selectedMessage!=null)AlertDialog(onDismissRequest={selectedMessage=null},title={Text("Unsend message?")},text={Text("This message will be removed from the conversation.")},confirmButton={TextButton(onClick={scope.launch{val target=selectedMessage;if(target!=null){try{val r=api.unsendMessage(conversation.id,target.id);if(r.isSuccessful)messages=messages.filterNot{it.id==target.id}else error=r.errorText()}catch(_:Exception){error="Couldn't unsend this message."}};selectedMessage=null}}){Text("Unsend",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={selectedMessage=null}){Text("Cancel")}})
  if(nicknameDialog)AlertDialog(onDismissRequest={nicknameDialog=false},title={Text("Nickname")},text={OutlinedTextField(nicknameInput,{nicknameInput=it.take(40)},label={Text("Name shown in this chat")},singleLine=true)},confirmButton={TextButton(onClick={scope.launch{try{val r=api.setNickname(conversation.id,mapOf("nickname" to nicknameInput.trim()));if(r.isSuccessful){nickname=r.body()?.nickname;nicknameDialog=false}else error=r.errorText()}catch(_:Exception){error="Couldn't save nickname."}}}){Text("Save")}},dismissButton={TextButton(onClick={nicknameDialog=false}){Text("Cancel")}})
 }
