@@ -127,8 +127,16 @@ class MainActivity:ComponentActivity(){
      Text(guideSteps[guideStep],style=MaterialTheme.typography.bodyMedium)
      Text("${guideStep+1} of ${guideSteps.size}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
     }},
-    confirmButton={TextButton(onClick={if(guideStep<guideSteps.lastIndex)guideStep++ else guideOpen=false)}{Text(if(guideStep<guideSteps.lastIndex)"Next" else "Finish")}},
-    dismissButton={TextButton(onClick={if(guideStep>0)guideStep-- else guideOpen=false}){Text(if(guideStep>0)"Back" else "Close")}}
+    confirmButton={
+     TextButton(onClick={
+      if(guideStep<guideSteps.lastIndex){guideStep+=1}else{guideOpen=false}
+     },content={Text(if(guideStep<guideSteps.lastIndex)"Next" else "Finish")})
+    },
+    dismissButton={
+     TextButton(onClick={
+      if(guideStep>0){guideStep-=1}else{guideOpen=false}
+     },content={Text(if(guideStep>0)"Back" else "Close")})
+    }
    )
    if(accountSettingsOpen)AlertDialog(
    onDismissRequest={if(!deleteBusy)accountSettingsOpen=false},
