@@ -35,12 +35,13 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun SocialXRoot(api:SocialXApi){
  var user by remember{mutableStateOf<UserDto?>(null)}
+ val signedInUser = user
  var loading by remember{mutableStateOf(true)}
  var connectionError by remember{mutableStateOf<String?>(null)}
  LaunchedEffect(Unit){try{val r=api.me();if(r.isSuccessful)user=r.body()?.user else if(r.code()!=401)connectionError=r.errorText()}catch(_:Exception){connectionError="Can't connect to SOCIALX. Check your internet connection."};loading=false}
  when{loading->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
- user==null->AuthScreen(api,{user=it},connectionError)
- else->MainApp(api,user!!){user=null}}
+ signedInUser==null->AuthScreen(api,{user=it},connectionError)
+ else->MainApp(api,signedInUser){user=null}}
 }
 
 @Composable private fun AuthScreen(api:SocialXApi,onSignedIn:(UserDto)->Unit,initialError:String?){
@@ -172,13 +173,14 @@ class MainActivity:ComponentActivity(){
 @Composable private fun ProfileScreen(api:SocialXApi,user:UserDto){
  var profile by remember{mutableStateOf<ProfileDto?>(null)};var error by remember{mutableStateOf<String?>(null)}
  LaunchedEffect(Unit){try{val r=api.profile();if(r.isSuccessful)profile=r.body()?.profile else error=r.errorText()}catch(_:Exception){error="Unable to load profile."}}
+ val p = profile
  Column(Modifier.fillMaxSize().padding(22.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-  if(!profile?.avatarUrl.isNullOrBlank())AsyncImage(profile!!.avatarUrl,null,Modifier.size(88.dp).clip(CircleShape))
+  if(!p?.avatarUrl.isNullOrBlank())AsyncImage(p?.avatarUrl,null,Modifier.size(88.dp).clip(CircleShape))
   Text(user.name,fontSize=25.sp,fontWeight=FontWeight.Bold);Text(user.email,color=MaterialTheme.colorScheme.onSurfaceVariant)
-  Text("@"+(profile?.username?:"loading"),color=MaterialTheme.colorScheme.primary)
-  if(!profile?.headline.isNullOrBlank())Text(profile!!.headline!!)
-  if(!profile?.bio.isNullOrBlank())Text(profile!!.bio!!)
-  if(!profile?.college.isNullOrBlank())Text(profile!!.college!!)
+  Text("@"+(p?.username?:"loading"),color=MaterialTheme.colorScheme.primary)
+  if(!p?.headline.isNullOrBlank())Text(p?.headline.orEmpty())
+  if(!p?.bio.isNullOrBlank())Text(p?.bio.orEmpty())
+  if(!p?.college.isNullOrBlank())Text(p?.college.orEmpty())
   if(error!=null)Text(error!!,color=MaterialTheme.colorScheme.error)
  }
 }
