@@ -133,7 +133,7 @@ private fun NewMessageScreen(api:SocialXApi,onBack:()->Unit,onOpened:(String)->U
     else Icon(Icons.Default.Send,null,tint=MaterialTheme.colorScheme.primary)
    };HorizontalDivider(Modifier.padding(start=74.dp))
   }}
-  if(groupMode)Button(onClick={createGroup},enabled=!loading&&groupTitle.isNotBlank()&&selectedMembers.isNotEmpty(),modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp).height(50.dp)){Text(if(loading)"Creating…" else "Create group chat")}
+  if(groupMode)Button(onClick={createGroup()},enabled=!loading&&groupTitle.isNotBlank()&&selectedMembers.isNotEmpty(),modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp).height(50.dp)){Text(if(loading)"Creating…" else "Create group chat")}
  }
 }
 
