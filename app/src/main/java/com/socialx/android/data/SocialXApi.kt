@@ -10,6 +10,7 @@ interface SocialXApi {
  @POST("api/auth/login") suspend fun login(@Body body:Map<String,String>):Response<AuthResponse>
  @POST("api/auth/register") suspend fun register(@Body body:Map<String,String>):Response<AuthResponse>
  @POST("api/auth/forgot-password") suspend fun forgotPassword(@Body body:Map<String,String>):Response<Map<String,Any>>
+ @HTTP(method="DELETE",path="api/auth/delete-account",hasBody=true) suspend fun deleteAccount(@Body body:Map<String,String>):Response<Map<String,Any>>
  @POST("api/auth/logout") suspend fun logout():Response<Map<String,Any>>
  @GET("api/auth/me") suspend fun me():Response<AuthResponse>
  @GET("api/posts") suspend fun posts(@Query("feed") feed:String):Response<FeedResponse>
