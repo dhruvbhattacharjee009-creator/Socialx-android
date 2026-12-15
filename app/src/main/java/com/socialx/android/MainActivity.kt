@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.socialx.android.data.*
 import com.socialx.android.ui.theme.SocialXTheme
+import com.socialx.android.ui.messaging.DmScreen
 import kotlinx.coroutines.launch
 
 private enum class Destination(val label:String){Home("Home"),Explore("Explore"),Create("Create"),Messages("Messages"),Profile("Profile")}
@@ -83,7 +84,7 @@ class MainActivity:ComponentActivity(){
     Text(user.name,style=MaterialTheme.typography.labelMedium)
     IconButton(onClick={scope.launch{try{api.logout()}catch(_:Exception){};ApiClient.clearSession();onSignedOut()}}){Icon(Icons.Default.Logout,"Sign out")}
    }
-   when(selected){Destination.Home->FeedScreen(api);Destination.Explore->ExploreScreen(api);Destination.Create->CreateScreen(api);Destination.Profile->ProfileScreen(api,user);Destination.Messages->InfoScreen("Messages","Inbox integration is coming next.")}
+   when(selected){Destination.Home->FeedScreen(api);Destination.Explore->ExploreScreen(api);Destination.Create->CreateScreen(api);Destination.Profile->ProfileScreen(api,user);Destination.Messages->DmScreen(api,user)}
   }
  }
 }

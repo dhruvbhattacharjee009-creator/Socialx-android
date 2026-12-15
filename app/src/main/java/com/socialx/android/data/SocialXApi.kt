@@ -17,6 +17,14 @@ interface SocialXApi {
  @GET("api/profile") suspend fun profile():Response<ProfileResponse>
  @GET("api/discover") suspend fun discover(@Query("q") query:String=""):Response<MembersResponse>
  @POST("api/users/{id}/follow") suspend fun toggleFollow(@Path("id") id:String):Response<FollowResponse>
+ @GET("api/conversations") suspend fun conversations():Response<ConversationsResponse>
+ @POST("api/conversations") suspend fun createConversation(@Body body:Map<String,Any>):Response<ConversationCreatedResponse>
+ @GET("api/conversations/{id}/messages") suspend fun messages(@Path("id") id:String):Response<MessagesResponse>
+ @POST("api/conversations/{id}/messages") suspend fun sendMessage(@Path("id") id:String,@Body body:Map<String,String>):Response<SentMessageResponse>
+ @GET("api/conversations/{id}/nickname") suspend fun nickname(@Path("id") id:String):Response<NicknameResponse>
+ @PUT("api/conversations/{id}/nickname") suspend fun setNickname(@Path("id") id:String,@Body body:Map<String,String>):Response<NicknameResponse>
+ @GET("api/settings") suspend fun settings():Response<ReadReceiptSettings>
+ @PATCH("api/settings") suspend fun updateSettings(@Body body:Map<String,Boolean>):Response<ReadReceiptSettings>
 }
 object ApiClient {
  @Volatile private var instance:SocialXApi?=null
@@ -30,5 +38,5 @@ object ApiClient {
 }
 suspend fun <T> Response<T>.errorText():String {
  val raw=errorBody()?.string()
- return try{Gson().fromJson(raw,Map::class.java)?.get("error")?.toString()?: "Request failed."}catch(_:Exception){"Request failed."}
+ return try{Gson().fromJson(raw,Map::class.java)?.get("error")?.toString()?: "Request failed (${code()})."}catch(_:Exception){"Request failed (${code()})."}
 }

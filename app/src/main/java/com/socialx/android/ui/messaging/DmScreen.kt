@@ -1,0 +1,178 @@
+package com.socialx.android.ui.messaging
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import coil.compose.AsyncImage
+import com.socialx.android.data.*
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+@Composable
+fun DmScreen(api:SocialXApi,currentUser:UserDto){
+ var selected by remember{mutableStateOf<ConversationDto?>(null)}
+ var newMessage by remember{mutableStateOf(false)}
+ when {
+  selected!=null->ChatScreen(api,currentUser,selected!!,{selected=null})
+  newMessage->NewMessageScreen(api,{newMessage=false}){id->newMessage=false;selected=ConversationDto(id=id)}
+  else->InboxScreen(api,{newMessage=true},{selected=it})
+ }
+}
+
+@Composable
+private fun InboxScreen(api:SocialXApi,onNew:()->Unit,onOpen:(ConversationDto)->Unit){
+ var conversations by remember{mutableStateOf<List<ConversationDto>>(emptyList())}
+ var loading by remember{mutableStateOf(true)}
+ var error by remember{mutableStateOf<String?>(null)}
+ var receipts by remember{mutableStateOf(true)}
+ var settingsOpen by remember{mutableStateOf(false)}
+ val scope= rememberCoroutineScope()
+ suspend fun refresh(){
+  try{val r=api.conversations();if(r.isSuccessful){conversations=r.body()?.conversations.orEmpty();error=null}else error=r.errorText()}
+  catch(_:Exception){error="Couldn't connect to your inbox."}
+  loading=false
+ }
+ LaunchedEffect(Unit){
+  runCatching{api.settings()}.getOrNull()?.let{if(it.isSuccessful)receipts=it.body()?.readReceiptsEnabled?:true}
+  refresh()
+ }
+ Column(Modifier.fillMaxSize()){
+  Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f)){Text("Messages",fontSize=27.sp,fontWeight=FontWeight.Bold);Text("Your conversations",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+   IconButton(onClick={settingsOpen=true}){Icon(Icons.Default.Tune,"Message settings")}
+   FilledIconButton(onClick=onNew){Icon(Icons.Default.Edit,"New message")}
+  }
+  when{
+   loading->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+   error!=null&&conversations.isEmpty()->Column(Modifier.fillMaxSize().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(Icons.Default.CloudOff,null,tint=MaterialTheme.colorScheme.error,modifier=Modifier.size(40.dp));Text(error!!,color=MaterialTheme.colorScheme.error);TextButton(onClick={scope.launch{loading=true;refresh()}}){Text("Try again")}}
+   conversations.isEmpty()->Column(Modifier.fillMaxSize().padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(Icons.Default.ChatBubbleOutline,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(54.dp));Spacer(Modifier.height(12.dp));Text("Start a conversation",fontSize=21.sp,fontWeight=FontWeight.Bold);Text("Find someone on SOCIALX and say hello.",color=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.height(14.dp));Button(onClick=onNew){Text("New message")}}
+   else->LazyColumn(contentPadding=PaddingValues(bottom=20.dp)){
+    items(conversations,key={it.id}){c->
+     val peer=c.participants.firstOrNull()
+     val title=peer?.nickname?.takeIf{it.isNotBlank()}?:peer?.name?:c.title?:"Conversation"
+     Row(Modifier.fillMaxWidth().clickable{onOpen(c)}.padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
+      Avatar(peer?.avatarUrl,title,54);Spacer(Modifier.width(13.dp))
+      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp);Text(c.lastMessage?.ifBlank{"Say hello 👋"}?:"Say hello 👋",maxLines=1,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+      Text(timeLabel(c.lastMessageAt?:c.updatedAt),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.outline)
+     }
+     HorizontalDivider(Modifier.padding(start=82.dp),color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.55f))
+    }
+   }
+  }
+ }
+ if(settingsOpen)AlertDialog(onDismissRequest={settingsOpen=false},title={Text("Message settings")},text={
+  Column{
+   Row(verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Seen receipts",fontWeight=FontWeight.SemiBold);Text("Let people know when you've read their messages.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+    Switch(checked=receipts,onCheckedChange={enabled->scope.launch{val r=runCatching{api.updateSettings(mapOf("readReceiptsEnabled" to enabled))}.getOrNull();if(r?.isSuccessful==true)receipts=r.body()?.readReceiptsEnabled?:enabled}}
+   )}
+   Spacer(Modifier.height(8.dp));Text("Messages automatically expire after 72 hours.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+  }
+ },confirmButton={TextButton(onClick={settingsOpen=false}){Text("Done")}})
+}
+
+@Composable
+private fun NewMessageScreen(api:SocialXApi,onBack:()->Unit,onOpened:(String)->Unit){
+ var query by remember{mutableStateOf("")};var members by remember{mutableStateOf<List<MemberDto>>(emptyList())}
+ var loading by remember{mutableStateOf(false)};var error by remember{mutableStateOf<String?>(null)}
+ val scope= rememberCoroutineScope()
+ fun search(q:String){scope.launch{loading=true;error=null;try{val r=api.discover(q);if(r.isSuccessful)members=r.body()?.members.orEmpty() else error=r.errorText()}catch(_:Exception){error="Search is unavailable right now."};loading=false}}
+ LaunchedEffect(Unit){search("")}
+ Column(Modifier.fillMaxSize()){
+  Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")};Text("New message",fontSize=22.sp,fontWeight=FontWeight.Bold)}
+  OutlinedTextField(query,{query=it},placeholder={Text("Search people by name or username")},leadingIcon={Icon(Icons.Default.Search,null)},singleLine=true,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp))
+  Button(onClick={search(query.trim())},enabled=!loading,modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp)){Text("Search people")}
+  if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
+  if(error!=null)Text(error!!,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(16.dp))
+  LazyColumn{items(members,key={it.id}){m->
+   Row(Modifier.fillMaxWidth().clickable(enabled=!loading){scope.launch{loading=true;try{val r=api.createConversation(mapOf("type" to "direct","memberIds" to listOf(m.id)));if(r.isSuccessful)r.body()?.conversationId?.let(onOpened)else error=r.errorText()}catch(_:Exception){error="Couldn't start this conversation."};loading=false}}.padding(horizontal=16.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
+    Avatar(m.avatarUrl,m.name,46);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(m.name,fontWeight=FontWeight.SemiBold);Text("@${m.username?:"member"}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Icon(Icons.Default.Send,null,tint=MaterialTheme.colorScheme.primary)
+   };HorizontalDivider(Modifier.padding(start=74.dp))
+  }}
+ }
+}
+
+@Composable
+private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBack:()->Unit){
+ var conversation by remember{mutableStateOf(initial)}
+ var messages by remember{mutableStateOf<List<MessageDto>>(emptyList())}
+ var draft by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)}
+ var sending by remember{mutableStateOf(false)};var error by remember{mutableStateOf<String?>(null)}
+ var nickname by remember{mutableStateOf<String?>(null)};var nicknameDialog by remember{mutableStateOf(false)};var nicknameInput by remember{mutableStateOf("")}
+ val scope= rememberCoroutineScope();val listState= rememberLazyListState()
+ val peer=conversation.participants.firstOrNull()
+ val title=nickname?.takeIf{it.isNotBlank()}?:peer?.nickname?.takeIf{it.isNotBlank()}?:peer?.name?:"Conversation"
+ suspend fun load(){
+  try{val r=api.messages(conversation.id);if(r.isSuccessful){messages=r.body()?.messages.orEmpty();error=null}else error=r.errorText()}
+  catch(_:Exception){error="Connection lost. Trying to reconnect…"}
+  loading=false
+ }
+ LaunchedEffect(conversation.id){
+  runCatching{api.nickname(conversation.id)}.getOrNull()?.let{if(it.isSuccessful)nickname=it.body()?.nickname}
+  while(isActive){load();delay(8000)}
+ }
+ LaunchedEffect(messages.size){if(messages.isNotEmpty())listState.animateScrollToItem(messages.lastIndex)}
+ suspend fun send(){
+  if(draft.isBlank()||sending)return
+  sending=true
+  try{val r=api.sendMessage(conversation.id,mapOf("content" to draft.trim()));if(r.isSuccessful){draft="";load()}else error=r.errorText()}
+  catch(_:Exception){error="Message not sent. Check your connection."}
+  sending=false
+ }
+ Column(Modifier.fillMaxSize()){
+  Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
+   IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")};Avatar(peer?.avatarUrl,title,42);Spacer(Modifier.width(10.dp))
+   Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=1);Text(peer?.username?.let{"@$it"}?:"SOCIALX conversation",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+   IconButton(onClick={nicknameInput=nickname.orEmpty();nicknameDialog=true}){Icon(Icons.Default.Edit,"Set nickname")}
+  }
+  HorizontalDivider()
+  Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha=.55f)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Timer,null,modifier=Modifier.size(16.dp),tint=MaterialTheme.colorScheme.onSecondaryContainer);Spacer(Modifier.width(7.dp));Text("Messages disappear after 72 hours",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSecondaryContainer)}
+  when{
+   loading&&messages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+   messages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Avatar(peer?.avatarUrl,title,68);Spacer(Modifier.height(12.dp));Text("You're connected",fontWeight=FontWeight.Bold,fontSize=20.sp);Text("Send a message to start chatting.",color=MaterialTheme.colorScheme.onSurfaceVariant)}}
+   else->LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,contentPadding=PaddingValues(horizontal=14.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+    items(messages,key={it.id}){m->
+     val mine=m.senderId==user.id
+     Column(Modifier.fillMaxWidth(),horizontalAlignment=if(mine)Alignment.End else Alignment.Start){
+      Surface(color=if(mine)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=if(mine)18.dp else 5.dp,bottomEnd=if(mine)5.dp else 18.dp),modifier=Modifier.widthIn(max=300.dp)){
+       Text(m.content,Modifier.padding(horizontal=14.dp,vertical=10.dp),color=if(mine)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+      }
+      Row(verticalAlignment=Alignment.CenterVertically){Text(timeLabel(m.createdAt),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.outline);if(mine){Spacer(Modifier.width(5.dp));Text(if(m.seen)"Seen" else "Sent",style=MaterialTheme.typography.labelSmall,color=if(m.seen)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)}}
+     }
+    }
+   }
+  }
+  if(error!=null&&messages.isNotEmpty())Text(error!!,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=14.dp))
+  Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.Bottom){
+   OutlinedTextField(draft,{if(it.length<=4000)draft=it},placeholder={Text("Message…")},maxLines=5,shape=RoundedCornerShape(24.dp),modifier=Modifier.weight(1f),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={scope.launch{send()}}))
+   Spacer(Modifier.width(8.dp))
+   FilledIconButton(enabled=draft.isNotBlank()&&!sending,onClick={scope.launch{send()}},modifier=Modifier.padding(bottom=4.dp).size(48.dp)){if(sending)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp)else Icon(Icons.Default.Send,"Send message")}
+  }
+ }
+ if(nicknameDialog)AlertDialog(onDismissRequest={nicknameDialog=false},title={Text("Nickname")},text={OutlinedTextField(nicknameInput,{nicknameInput=it.take(40)},label={Text("Name shown in this chat")},singleLine=true)},confirmButton={TextButton(onClick={scope.launch{try{val r=api.setNickname(conversation.id,mapOf("nickname" to nicknameInput.trim()));if(r.isSuccessful){nickname=r.body()?.nickname;nicknameDialog=false}else error=r.errorText()}catch(_:Exception){error="Couldn't save nickname."}}}){Text("Save")}},dismissButton={TextButton(onClick={nicknameDialog=false}){Text("Cancel")}})
+}
+
+@Composable
+private fun Avatar(url:String?,name:String,size:Int){
+ if(!url.isNullOrBlank())AsyncImage(model=url,contentDescription="$name profile photo",modifier=Modifier.size(size.dp).clip(CircleShape))
+ else Box(Modifier.size(size.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Text(name.take(1).uppercase(),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer)}
+}
+private fun timeLabel(value:String?):String=try{value?.substringAfter("T")?.take(5).orEmpty()}catch(_:Exception){""}
