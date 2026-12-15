@@ -87,15 +87,25 @@ class MainActivity:ComponentActivity(){
  var deleteConfirmation by remember{mutableStateOf("")}
  var deleteBusy by remember{mutableStateOf(false)}
  var deleteError by remember{mutableStateOf<String?>(null)}
+ var guideOpen by remember{mutableStateOf(false)}
+ var guideStep by remember{mutableIntStateOf(0)}
+ val guideSteps=listOf(
+  "Your home feed brings together posts from creators and people you follow. Switch between Discover and Following to change what you see.",
+  "Use Explore to find people, open profiles, check followers and follow creators whose work interests you.",
+  "Create a post to share what you're learning, making or building. You can like, comment, repost, save or report a post.",
+  "Messages lets you start direct and group conversations. Open a chat to manage nicknames and read-receipt preferences.",
+  "Moments are quick updates. Your profile shows your posts and connections. Saved posts stay in your private library."
+ )
  val scope= rememberCoroutineScope()
  Scaffold(bottomBar={NavigationBar{Destination.entries.filter{it!=Destination.Notifications&&it!=Destination.Moments}.forEach{d->
-  val icon=when(d){Destination.Home->Icons.Default.Home;Destination.Explore->Icons.Default.Explore;Destination.Create->Icons.Default.AddCircle;Destination.Messages->Icons.Default.ChatBubbleOutline;Destination.Profile->Icons.Default.Person;Destination.Moments->Icons.Default.AutoAwesome;Destination.Notifications->Icons.Default.Notifications}
+  val icon=when(d){Destination.Home->Icons.Default.Home;Destination.Explore->Icons.Default.Explore;Destination.Create->Icons.Default.AddCircle;Destination.Messages->Icons.Default.ChatBubbleOutline;Destination.Profile->Icons.Default.Person;Destination.Moments->Icons.Default.AutoAwesome;Destination.Notifications->Icons.Default.Notifications;Destination.Saved->Icons.Default.Bookmark}
   NavigationBarItem(selected==d,{selected=d},{Icon(icon,d.label)},label=null,alwaysShowLabel=false)
  }}}){padding->
   Column(Modifier.fillMaxSize().padding(padding)){
    Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
     Column(Modifier.weight(1f)){Text("SOCIALX",fontSize=22.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp);Text("Connect. Create. Build.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-    IconButton(onClick=onThemeToggle){Icon(Icons.Default.Contrast,"Switch black / white theme")}
+    IconButton(onClick={guideStep=0;guideOpen=true}){Icon(Icons.Default.AutoAwesome,"SOCIALX guide")}
+     IconButton(onClick=onThemeToggle){Icon(Icons.Default.Contrast,"Switch black / white theme")}
     IconButton(onClick={selected=Destination.Saved}){Icon(Icons.Default.BookmarkBorder,"Saved posts")}
     IconButton(onClick={selected=Destination.Moments}){Icon(Icons.Default.AutoAwesome,"Moments")}
     IconButton(onClick={selected=Destination.Notifications}){Icon(Icons.Default.NotificationsNone,"Notifications")}
@@ -103,6 +113,18 @@ class MainActivity:ComponentActivity(){
     IconButton(onClick={accountSettingsOpen=true}){Icon(Icons.Default.Settings,"Account settings")}
     IconButton(onClick={scope.launch{try{api.logout()}catch(_:Exception){};ApiClient.clearSession();onSignedOut()}}){Icon(Icons.Default.Logout,"Sign out")}
    }
+   if(guideOpen)AlertDialog(
+    onDismissRequest={guideOpen=false},
+    title={Text("Meet your SOCIALX guide")},
+    text={Column(verticalArrangement=Arrangement.spacedBy(12.dp),horizontalAlignment=Alignment.CenterHorizontally){
+     Box(Modifier.size(76.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Icon(Icons.Default.AutoAwesome,null,Modifier.size(38.dp),tint=MaterialTheme.colorScheme.onPrimaryContainer)}
+     Text("Xylo",fontWeight=FontWeight.Bold,fontSize=20.sp)
+     Text(guideSteps[guideStep],style=MaterialTheme.typography.bodyMedium)
+     Text("${guideStep+1} of ${guideSteps.size}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    }},
+    confirmButton={TextButton(onClick={if(guideStep<guideSteps.lastIndex)guideStep++ else guideOpen=false)}{Text(if(guideStep<guideSteps.lastIndex)"Next" else "Finish")}},
+    dismissButton={TextButton(onClick={if(guideStep>0)guideStep-- else guideOpen=false}){Text(if(guideStep>0)"Back" else "Close")}}
+   )
    if(accountSettingsOpen)AlertDialog(
    onDismissRequest={if(!deleteBusy)accountSettingsOpen=false},
    title={Text("Account settings")},
@@ -244,11 +266,11 @@ class MainActivity:ComponentActivity(){
  Column(Modifier.fillMaxSize()){
   Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
    Column(Modifier.weight(1f)){Text("Saved posts",fontSize=25.sp,fontWeight=FontWeight.Bold);Text("Your private reading list",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-   IconButton(onClick={refresh}){Icon(Icons.Default.Refresh,"Refresh saved posts")}
+   IconButton(onClick={ { refresh() } }){Icon(Icons.Default.Refresh,"Refresh saved posts")}
   }
   when{
    loading&&posts.isEmpty()->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
-   error!=null&&posts.isEmpty()->Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){Text(error!!,color=MaterialTheme.colorScheme.error);TextButton(onClick={refresh}){Text("Try again")}}
+   error!=null&&posts.isEmpty()->Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){Text(error!!,color=MaterialTheme.colorScheme.error);TextButton(onClick={ { refresh() } }){Text("Try again")}}
    posts.isEmpty()->Column(Modifier.fillMaxSize().padding(28.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.BookmarkBorder,null,Modifier.size(42.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.height(12.dp));Text("Nothing saved yet",fontWeight=FontWeight.SemiBold);Text("Save useful posts from your feed and they’ll appear here.",color=MaterialTheme.colorScheme.onSurfaceVariant)}
    else->LazyColumn(contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){items(posts,key={it.id}){post->var liked by remember(post.id){mutableStateOf(post.liked)};var likes by remember(post.id){mutableIntStateOf(post.likes)};PostCard(api,post,liked,likes){scope.launch{try{val r=api.like(post.id);if(r.isSuccessful){liked=(r.body()?.get("liked") as? Boolean)?:!liked;likes=(r.body()?.get("likes") as? Number)?.toInt()?:likes}}catch(_:Exception){}}}}}
   }
