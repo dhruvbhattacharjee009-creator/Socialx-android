@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -223,64 +224,95 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun ProfileScreen(api:SocialXApi,user:UserDto){
  var profile by remember{mutableStateOf<ProfileDto?>(null)}
- var error by remember{mutableStateOf<String?>(null)}
+ var profilePosts by remember{mutableStateOf<List<PostDto>>(emptyList())}
+ var projects by remember{mutableStateOf<List<ProjectDto>>(emptyList())}
  var loading by remember{mutableStateOf(true)}
+ var error by remember{mutableStateOf<String?>(null)}
  var editing by remember{mutableStateOf(false)}
  var saving by remember{mutableStateOf(false)}
- var username by remember{mutableStateOf("")}
- var headline by remember{mutableStateOf("")}
- var bio by remember{mutableStateOf("")}
- var college by remember{mutableStateOf("")}
- var avatarUrl by remember{mutableStateOf("")}
+ var username by remember{mutableStateOf("")};var headline by remember{mutableStateOf("")};var bio by remember{mutableStateOf("")};var college by remember{mutableStateOf("")};var avatarUrl by remember{mutableStateOf("")}
+ var tab by remember{mutableStateOf("posts")}
+ var connectionType by remember{mutableStateOf<String?>(null)}
+ var connectionMembers by remember{mutableStateOf<List<MemberDto>>(emptyList())}
+ var connectionsLoading by remember{mutableStateOf(false)}
+ var connectionsError by remember{mutableStateOf<String?>(null)}
  val scope= rememberCoroutineScope()
  fun applyProfile(p:ProfileDto?){profile=p;username=p?.username.orEmpty();headline=p?.headline.orEmpty();bio=p?.bio.orEmpty();college=p?.college.orEmpty();avatarUrl=p?.avatarUrl.orEmpty()}
- LaunchedEffect(Unit){try{val r=api.profile();if(r.isSuccessful)applyProfile(r.body()?.profile)else error=r.errorText()}catch(_:Exception){error="Unable to load your profile."};loading=false}
- Column(Modifier.fillMaxSize().padding(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
-  Row(verticalAlignment=Alignment.CenterVertically){
-   Column(Modifier.weight(1f)){Text("Your profile",fontSize=26.sp,fontWeight=FontWeight.Bold);Text("Your identity on SOCIALX",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+ suspend fun reload(){
+  loading=true;error=null
+  try{
+   val base=api.profile()
+   if(!base.isSuccessful){error=base.errorText();loading=false;return}
+   val p=base.body()?.profile
+   if(p!=null){val detail=api.publicProfile(p.username.orEmpty());if(detail.isSuccessful){applyProfile(detail.body()?.profile?:p);profilePosts=detail.body()?.posts.orEmpty();projects=detail.body()?.projects.orEmpty()}else{applyProfile(p);error=detail.errorText()}}
+   else error="Your profile is not available."
+  }catch(_:Exception){error="Unable to load your profile. Check your connection."}
+  loading=false
+ }
+ LaunchedEffect(Unit){reload()}
+ fun openConnections(type:String){
+  connectionType=type;connectionsLoading=true;connectionsError=null;connectionMembers=emptyList()
+  scope.launch{try{val r=api.connections(user.id,type);if(r.isSuccessful)connectionMembers=r.body()?.members.orEmpty() else connectionsError=r.errorText()}catch(_:Exception){connectionsError="Couldn't load this list."};connectionsLoading=false}
+ }
+ Column(Modifier.fillMaxSize()){
+  Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f)){Text("Profile",fontSize=26.sp,fontWeight=FontWeight.Bold);Text("Your corner of SOCIALX",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+   IconButton(onClick={scope.launch{reload()}}){Icon(Icons.Default.Refresh,"Refresh profile")}
    OutlinedButton(onClick={editing=true},enabled=!loading){Icon(Icons.Default.Edit,null);Spacer(Modifier.width(6.dp));Text("Edit")}
   }
-  if(loading)Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){CircularProgressIndicator()}
-  else{
-   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
-    Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.Start){
-     if(!profile?.avatarUrl.isNullOrBlank())AsyncImage(profile?.avatarUrl,null,Modifier.size(88.dp).clip(CircleShape))
-     else Box(Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Text(user.name.take(1).uppercase(),fontSize=30.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer)}
-     Text(user.name,fontSize=24.sp,fontWeight=FontWeight.Bold)
-     Text("@"+(profile?.username?: "set_username"),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.SemiBold)
-     Text(user.email,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-     if(!profile?.headline.isNullOrBlank())Text(profile?.headline.orEmpty(),fontWeight=FontWeight.Medium)
-     if(!profile?.bio.isNullOrBlank())Text(profile?.bio.orEmpty(),style=MaterialTheme.typography.bodyMedium)
-     if(!profile?.college.isNullOrBlank())Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.School,null,tint=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.width(8.dp));Text(profile?.college.orEmpty(),style=MaterialTheme.typography.bodySmall)}
-     if(!profile?.course.isNullOrBlank())Text(profile?.course.orEmpty(),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
-     if(!profile?.websiteUrl.isNullOrBlank())Text(profile?.websiteUrl.orEmpty(),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
+  if(loading)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+  else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Text(error?:"Profile unavailable",color=MaterialTheme.colorScheme.error);TextButton(onClick={scope.launch{reload()}}){Text("Try again")}}}
+  else LazyColumn(Modifier.fillMaxSize(),contentPadding=PaddingValues(start=16.dp,end=16.dp,bottom=24.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+   item{
+    Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+     Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+      Box(Modifier.fillMaxWidth().height(96.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
+      Row(verticalAlignment=Alignment.CenterVertically){
+       if(!profile?.avatarUrl.isNullOrBlank())AsyncImage(profile?.avatarUrl,null,Modifier.size(88.dp).clip(CircleShape))
+       else Box(Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Text(user.name.take(1).uppercase(),fontSize=30.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer)}
+       Spacer(Modifier.width(14.dp));Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)){
+        Text(user.name,fontSize=23.sp,fontWeight=FontWeight.Bold)
+        Text("@"+(profile?.username?: "set_username"),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.SemiBold)
+        if(!profile?.headline.isNullOrBlank())Text(profile?.headline.orEmpty(),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+       }
+      }
+      if(!profile?.bio.isNullOrBlank())Text(profile?.bio.orEmpty(),style=MaterialTheme.typography.bodyMedium)
+      if(!profile?.college.isNullOrBlank()||!profile?.course.isNullOrBlank())Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.School,null,tint=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.width(7.dp));Text(listOfNotNull(profile?.college,profile?.course).joinToString(" · "),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+      if(!profile?.websiteUrl.isNullOrBlank())Text(profile?.websiteUrl.orEmpty(),color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.bodySmall)
+      HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+      Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+       Column(Modifier.weight(1f),horizontalAlignment=Alignment.CenterHorizontally){Text(profilePosts.size.coerceAtLeast(profile?.postCount?:0).toString(),fontWeight=FontWeight.Bold,fontSize=19.sp);Text("Posts",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+       Column(Modifier.weight(1f).clickable{openConnections("followers")},horizontalAlignment=Alignment.CenterHorizontally){Text(profile?.followers.toString(),fontWeight=FontWeight.Bold,fontSize=19.sp);Text("Followers",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)}
+       Column(Modifier.weight(1f).clickable{openConnections("following")},horizontalAlignment=Alignment.CenterHorizontally){Text(profile?.following.toString(),fontWeight=FontWeight.Bold,fontSize=19.sp);Text("Following",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)}
+      }
+     }
     }
    }
-   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.55f))){
-    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-     Text("Make your profile yours",fontWeight=FontWeight.SemiBold)
-     Text("Add a short introduction, your interests and where you're learning or building.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+   item{
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     listOf("posts" to "Posts","projects" to "Projects").forEach{(key,label)->FilterChip(selected=tab==key,onClick={tab=key},label={Text(label)},modifier=Modifier.weight(1f))}
     }
    }
-   if(error!=null)Text(error!!,color=MaterialTheme.colorScheme.error)
+   if(tab=="posts"){
+    if(profilePosts.isEmpty())item{Box(Modifier.fillMaxWidth().padding(28.dp),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.GridOn,null,modifier=Modifier.size(36.dp),tint=MaterialTheme.colorScheme.outline);Text("Your posts will appear here",fontWeight=FontWeight.SemiBold);Text("Share an update to start building your profile.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}}
+    items(profilePosts,key={it.id}){p->Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text(p.content.orEmpty(),style=MaterialTheme.typography.bodyLarge);if(p.mediaType=="image"&&!p.mediaUrl.isNullOrBlank())AsyncImage(p.mediaUrl,"Post image",Modifier.fillMaxWidth().heightIn(max=300.dp).clip(RoundedCornerShape(12.dp)));Text("♥  ${p.likes}     Comments  ${p.comments}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}}
+   }else{
+    if(projects.isEmpty())item{Box(Modifier.fillMaxWidth().padding(28.dp),contentAlignment=Alignment.Center){Text("Projects you share will appear here.",color=MaterialTheme.colorScheme.onSurfaceVariant)}}
+    items(projects,key={it.id}){project->Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(project.title,fontWeight=FontWeight.Bold,fontSize=18.sp);if(!project.summary.isNullOrBlank())Text(project.summary!!);Text(listOfNotNull(project.category,project.status).joinToString(" · "),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary);Text("${project.updateCount} updates",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}}
+   }
+   if(error!=null)item{Text(error!!,color=MaterialTheme.colorScheme.error)}
   }
  }
- if(editing)AlertDialog(onDismissRequest={if(!saving)editing=false},title={Text("Edit profile")},text={
-  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
-   OutlinedTextField(username,{username=it.take(24)},label={Text("Username")},singleLine=true)
-   OutlinedTextField(headline,{headline=it.take(100)},label={Text("Headline")},singleLine=true)
-   OutlinedTextField(bio,{bio=it.take(500)},label={Text("About you")},minLines=3,maxLines=4)
-   OutlinedTextField(college,{college=it.take(120)},label={Text("School / college")},singleLine=true)
-   OutlinedTextField(avatarUrl,{avatarUrl=it.take(500)},label={Text("Profile photo URL (HTTPS)")},singleLine=true)
-   if(error!=null)Text(error!!,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
-  }
- },confirmButton={TextButton(enabled=!saving&&username.trim().length>=3,onClick={scope.launch{
-  saving=true;error=null
-  try{
-   val r=api.updateProfile(mapOf("username" to username.trim().removePrefix("@"),"headline" to headline.trim(),"bio" to bio.trim(),"college" to college.trim(),"avatarUrl" to avatarUrl.trim(),"isDiscoverable" to true))
-   if(r.isSuccessful){applyProfile(r.body()?.profile);editing=false}else error=r.errorText()
-  }catch(_:Exception){error="Couldn't save your profile. Try again."}
-  saving=false
- }}){if(saving)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)else Text("Save changes")}},dismissButton={TextButton(onClick={editing=false},enabled=!saving){Text("Cancel")}})
+ if(editing)AlertDialog(onDismissRequest={if(!saving)editing=false},title={Text("Edit profile")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+  OutlinedTextField(username,{username=it.take(24)},label={Text("Username")},singleLine=true)
+  OutlinedTextField(headline,{headline=it.take(100)},label={Text("Headline")},singleLine=true)
+  OutlinedTextField(bio,{bio=it.take(500)},label={Text("About you")},minLines=3,maxLines=4)
+  OutlinedTextField(college,{college=it.take(120)},label={Text("School / college")},singleLine=true)
+  OutlinedTextField(avatarUrl,{avatarUrl=it.take(500)},label={Text("Profile photo URL (HTTPS)")},singleLine=true)
+  if(error!=null)Text(error!!,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+ }},confirmButton={TextButton(enabled=!saving&&username.trim().length>=3,onClick={scope.launch{saving=true;error=null;try{val r=api.updateProfile(mapOf("username" to username.trim().removePrefix("@"),"headline" to headline.trim(),"bio" to bio.trim(),"college" to college.trim(),"avatarUrl" to avatarUrl.trim(),"isDiscoverable" to true));if(r.isSuccessful){editing=false;reload()}else error=r.errorText()}catch(_:Exception){error="Couldn't save your profile."};saving=false}}){if(saving)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)else Text("Save changes")}},dismissButton={TextButton(onClick={editing=false},enabled=!saving){Text("Cancel")}})
+ if(connectionType!=null)AlertDialog(onDismissRequest={connectionType=null},title={Text(if(connectionType=="followers")"Followers" else "Following")},text={
+  when{connectionsLoading->Box(Modifier.fillMaxWidth().height(100.dp),contentAlignment=Alignment.Center){CircularProgressIndicator()};connectionsError!=null->Text(connectionsError!!,color=MaterialTheme.colorScheme.error);connectionMembers.isEmpty()->Text(if(connectionType=="followers")"No followers yet." else "Not following anyone yet.");else->LazyColumn(Modifier.fillMaxWidth().heightIn(max=360.dp)){items(connectionMembers,key={it.id}){member->Row(Modifier.fillMaxWidth().padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically){if(!member.avatarUrl.isNullOrBlank())AsyncImage(member.avatarUrl,null,Modifier.size(42.dp).clip(CircleShape))else Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Text(member.name.take(1).uppercase())};Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text(member.name,fontWeight=FontWeight.SemiBold);Text("@${member.username?: "member"}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant);if(!member.headline.isNullOrBlank())Text(member.headline!!,style=MaterialTheme.typography.bodySmall)};if(!member.isFollowing)Text("Member",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.outline)}}}}
+ },confirmButton={TextButton(onClick={connectionType=null}){Text("Close")}})
 }
 @Composable private fun InfoScreen(title:String,message:String){Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.AutoAwesome,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(42.dp));Spacer(Modifier.height(12.dp));Text(title,fontSize=24.sp,fontWeight=FontWeight.Bold);Text(message,color=MaterialTheme.colorScheme.onSurfaceVariant)}}}
