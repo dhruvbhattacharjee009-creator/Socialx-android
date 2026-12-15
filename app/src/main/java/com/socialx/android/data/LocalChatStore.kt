@@ -32,6 +32,7 @@ class LocalChatStore(context: Context) : SQLiteOpenHelper(context.applicationCon
     @Synchronized fun saveConversations(userId: String, items: List<ConversationDto>) {
         writableDatabase.beginTransaction()
         try {
+            writableDatabase.delete("conversations", "user_id=?", arrayOf(userId))
             items.forEach { item ->
                 val values = ContentValues().apply {
                     put("user_id", userId); put("conversation_id", item.id); put("payload", encrypt(gson.toJson(item)))
