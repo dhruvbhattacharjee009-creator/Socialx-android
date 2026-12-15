@@ -103,7 +103,7 @@ class MainActivity:ComponentActivity(){
  val scope= rememberCoroutineScope()
  val context=LocalContext.current
  suspend fun clearLocalChat(){withContext(Dispatchers.IO){LocalChatStore(context).clearUser(user.id)}}
- Scaffold(bottomBar={NavigationBar{Destination.entries.filter{it!=Destination.Notifications&&it!=Destination.Moments}.forEach{d->
+ Scaffold(bottomBar={NavigationBar{Destination.entries.filter{it!=Destination.Notifications&&it!=Destination.Moments&&it!=Destination.Saved}.forEach{d->
   val icon=when(d){Destination.Home->Icons.Default.Home;Destination.Explore->Icons.Default.Explore;Destination.Create->Icons.Default.AddCircle;Destination.Messages->Icons.Default.ChatBubbleOutline;Destination.Profile->Icons.Default.Person;Destination.Moments->Icons.Default.AutoAwesome;Destination.Notifications->Icons.Default.Notifications;Destination.Saved->Icons.Default.Bookmark}
   NavigationBarItem(selected==d,{selected=d},{Icon(icon,d.label)},label=null,alwaysShowLabel=false)
  }}}){padding->
