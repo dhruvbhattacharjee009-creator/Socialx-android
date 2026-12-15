@@ -45,7 +45,11 @@ class MainActivity:ComponentActivity(){
 }
 
 @Composable private fun AuthScreen(api:SocialXApi,onSignedIn:(UserDto)->Unit,initialError:String?){
- var register by remember{mutableStateOf(false)}\n var forgotOpen by remember{mutableStateOf(false)}\n var forgotEmail by remember{mutableStateOf("")}\n var forgotBusy by remember{mutableStateOf(false)}\n var forgotMessage by remember{mutableStateOf<String?>(null)}
+ var register by remember{mutableStateOf(false)}
+ var forgotOpen by remember{mutableStateOf(false)}
+ var forgotEmail by remember{mutableStateOf("")}
+ var forgotBusy by remember{mutableStateOf(false)}
+ var forgotMessage by remember{mutableStateOf<String?>(null)}
  var name by remember{mutableStateOf("")};var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf(initialError)}
  val scope= rememberCoroutineScope()
