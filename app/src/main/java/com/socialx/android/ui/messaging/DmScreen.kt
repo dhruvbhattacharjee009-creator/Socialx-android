@@ -41,6 +41,12 @@ fun DmScreen(api:SocialXApi,currentUser:UserDto){
 @Composable
 private fun InboxScreen(api:SocialXApi,onNew:()->Unit,onOpen:(ConversationDto)->Unit){
  var conversations by remember{mutableStateOf<List<ConversationDto>>(emptyList())}
+ var query by remember{mutableStateOf("")}
+ val visibleConversations = conversations.filter { c ->
+  val peer = c.participants.firstOrNull()
+  val name = peer?.nickname?.takeIf { it.isNotBlank() } ?: peer?.name ?: c.title.orEmpty()
+  name.contains(query, true) || (peer?.username?.contains(query.removePrefix("@"), true) == true) || c.lastMessage.orEmpty().contains(query, true)
+ }
  var loading by remember{mutableStateOf(true)}
  var error by remember{mutableStateOf<String?>(null)}
  var receipts by remember{mutableStateOf(true)}
@@ -61,12 +67,14 @@ private fun InboxScreen(api:SocialXApi,onNew:()->Unit,onOpen:(ConversationDto)->
    IconButton(onClick={settingsOpen=true}){Icon(Icons.Default.Tune,"Message settings")}
    FilledIconButton(onClick=onNew){Icon(Icons.Default.Edit,"New message")}
   }
+  OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp),singleLine=true,shape=RoundedCornerShape(18.dp),placeholder={Text("Search conversations")},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotEmpty())IconButton(onClick={query=""}){Icon(Icons.Default.Close,"Clear search")}})
   when{
    loading->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
    error!=null&&conversations.isEmpty()->Column(Modifier.fillMaxSize().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(Icons.Default.CloudOff,null,tint=MaterialTheme.colorScheme.error,modifier=Modifier.size(40.dp));Text(error!!,color=MaterialTheme.colorScheme.error);TextButton(onClick={scope.launch{loading=true;refresh()}}){Text("Try again")}}
    conversations.isEmpty()->Column(Modifier.fillMaxSize().padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(Icons.Default.ChatBubbleOutline,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(54.dp));Spacer(Modifier.height(12.dp));Text("Start a conversation",fontSize=21.sp,fontWeight=FontWeight.Bold);Text("Find someone on SOCIALX and say hello.",color=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.height(14.dp));Button(onClick=onNew){Text("New message")}}
+   visibleConversations.isEmpty()->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text(if(query.isBlank())"Start a conversation" else "No conversations match that search.",color=MaterialTheme.colorScheme.onSurfaceVariant)}
    else->LazyColumn(contentPadding=PaddingValues(bottom=20.dp)){
-    items(conversations,key={it.id}){c->
+    items(visibleConversations,key={it.id}){c->
      val peer=c.participants.firstOrNull()
      val title=peer?.nickname?.takeIf{it.isNotBlank()}?:peer?.name?:c.title?:"Conversation"
      Row(Modifier.fillMaxWidth().clickable{onOpen(c)}.padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
@@ -126,6 +134,11 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
   loading=false
  }
  LaunchedEffect(conversation.id){
+  if(conversation.participants.isEmpty()){
+   runCatching { api.conversations() }.getOrNull()?.let { response ->
+    if(response.isSuccessful) conversation = response.body()?.conversations?.firstOrNull { it.id == conversation.id } ?: conversation
+   }
+  }
   runCatching{api.nickname(conversation.id)}.getOrNull()?.let{if(it.isSuccessful)nickname=it.body()?.nickname}
   while(isActive){load();delay(8000)}
  }
@@ -152,8 +165,11 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
     items(messages,key={it.id}){m->
      val mine=m.senderId==user.id
      Column(Modifier.fillMaxWidth(),horizontalAlignment=if(mine)Alignment.End else Alignment.Start){
-      Surface(color=if(mine)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=if(mine)18.dp else 5.dp,bottomEnd=if(mine)5.dp else 18.dp),modifier=Modifier.widthIn(max=300.dp)){
-       Text(m.content,Modifier.padding(horizontal=14.dp,vertical=10.dp),color=if(mine)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+      Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start){
+       if(!mine){Avatar(m.senderAvatarUrl,m.senderName?:title,28);Spacer(Modifier.width(7.dp))}
+       Surface(color=if(mine)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=if(mine)18.dp else 5.dp,bottomEnd=if(mine)5.dp else 18.dp),modifier=Modifier.widthIn(max=300.dp)){
+        Text(m.content,Modifier.padding(horizontal=14.dp,vertical=10.dp),color=if(mine)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+       }
       }
       Row(verticalAlignment=Alignment.CenterVertically){Text(timeLabel(m.createdAt),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.outline);if(mine){Spacer(Modifier.width(5.dp));Text(if(m.seen)"Seen" else "Sent",style=MaterialTheme.typography.labelSmall,color=if(m.seen)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline)}}
      }
