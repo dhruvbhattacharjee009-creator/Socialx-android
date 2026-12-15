@@ -62,6 +62,8 @@ private fun InboxScreen(api:SocialXApi,user:UserDto,onNew:()->Unit,onOpen:(Conve
  var error by remember{mutableStateOf<String?>(null)}
  var receipts by remember{mutableStateOf(true)}
  var settingsOpen by remember{mutableStateOf(false)}
+ val context=LocalContext.current
+ val localStore=remember(context){LocalChatStore(context)}
  val scope= rememberCoroutineScope()
  suspend fun refresh(){
   try{val r=api.conversations();if(r.isSuccessful){val fresh=r.body()?.conversations.orEmpty();conversations=fresh;withContext(Dispatchers.IO){localStore.saveConversations(user.id,fresh)};error=null}else error=r.errorText()}
@@ -69,6 +71,8 @@ private fun InboxScreen(api:SocialXApi,user:UserDto,onNew:()->Unit,onOpen:(Conve
   loading=false
  }
  LaunchedEffect(Unit){
+  conversations=withContext(Dispatchers.IO){localStore.conversations(user.id)}
+  loading=conversations.isEmpty()
   runCatching{api.settings()}.getOrNull()?.let{if(it.isSuccessful)receipts=it.body()?.readReceiptsEnabled?:true}
   while(isActive){refresh();delay(15000)}
  }
@@ -166,6 +170,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
  var messageSearchOpen by remember{mutableStateOf(false)}
  var messageQuery by remember{mutableStateOf("")}
  val context= LocalContext.current
+ val localStore=remember(context){LocalChatStore(context)}
  val themes=listOf("Classic" to 0xFF6750A4L,"Ocean" to 0xFF176B87L,"Sunset" to 0xFFB65345L,"Forest" to 0xFF347653L,"Rose" to 0xFFB64F78L,"Midnight" to 0xFF394867L,"DOOMSDAY" to 0xFFC49A52L)
  var themeColor by remember(conversation.id){mutableLongStateOf(context.getSharedPreferences("socialx_chat_themes",0).getLong(conversation.id,0xFF6750A4L))}
  val accent=Color(themeColor)
@@ -183,6 +188,8 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
   loading=false
  }
  LaunchedEffect(conversation.id){
+  val cached=withContext(Dispatchers.IO){localStore.messages(user.id,conversation.id)}
+  if(cached.isNotEmpty()){messages=cached;showingLocalCache=true;loading=false}
   if(conversation.participants.isEmpty()){
    runCatching { api.conversations() }.getOrNull()?.let { response ->
     if(response.isSuccessful) conversation = response.body()?.conversations?.firstOrNull { it.id == conversation.id } ?: conversation
