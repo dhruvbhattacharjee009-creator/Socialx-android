@@ -18,6 +18,7 @@ interface SocialXApi {
  @POST("api/saved-posts") suspend fun savePost(@Body body:Map<String,String>):Response<Map<String,Any>>
  @HTTP(method="DELETE",path="api/saved-posts",hasBody=true) suspend fun unsavePost(@Body body:Map<String,String>):Response<Map<String,Any>>
  @POST("api/posts") suspend fun createPost(@Body body:Map<String,String>):Response<Map<String,Any>>
+ @POST("api/safety/report") suspend fun reportContent(@Body body:Map<String,String>):Response<Map<String,Any>>
  @POST("api/posts/{id}/like") suspend fun like(@Path("id") id:String):Response<Map<String,Any>>
  @GET("api/posts/{id}/comments") suspend fun comments(@Path("id") id:String):Response<CommentsResponse>
  @POST("api/posts/{id}/comments") suspend fun addComment(@Path("id") id:String,@Body body:Map<String,String>):Response<NewCommentResponse>
