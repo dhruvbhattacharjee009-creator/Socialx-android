@@ -47,7 +47,8 @@ private fun InboxScreen(api:SocialXApi,onNew:()->Unit,onOpen:(ConversationDto)->
  val visibleConversations = conversations.filter { c ->
   val peer = c.participants.firstOrNull()
   val name = peer?.nickname?.takeIf { it.isNotBlank() } ?: peer?.name ?: c.title.orEmpty()
-  name.contains(query, true) || (peer?.username?.contains(query.removePrefix("@"), true) == true) || c.lastMessage.orEmpty().contains(query, true)
+  val filterMatches = inboxFilter == "all" || (inboxFilter == "groups" && c.type == "group") || (inboxFilter == "direct" && c.type != "group")
+  filterMatches && (name.contains(query, true) || (peer?.username?.contains(query.removePrefix("@"), true) == true) || c.lastMessage.orEmpty().contains(query, true))
  }
  var loading by remember{mutableStateOf(true)}
  var error by remember{mutableStateOf<String?>(null)}
@@ -61,7 +62,7 @@ private fun InboxScreen(api:SocialXApi,onNew:()->Unit,onOpen:(ConversationDto)->
  }
  LaunchedEffect(Unit){
   runCatching{api.settings()}.getOrNull()?.let{if(it.isSuccessful)receipts=it.body()?.readReceiptsEnabled?:true}
-  refresh()
+  while(isActive){refresh();delay(15000)}
  }
  Column(Modifier.fillMaxSize()){
   Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
@@ -70,8 +71,14 @@ private fun InboxScreen(api:SocialXApi,onNew:()->Unit,onOpen:(ConversationDto)->
    FilledIconButton(onClick=onNew){Icon(Icons.Default.Edit,"New message")}
   }
   OutlinedTextField(query,{query=it},modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp),singleLine=true,shape=RoundedCornerShape(18.dp),placeholder={Text("Search conversations")},leadingIcon={Icon(Icons.Default.Search,null)},trailingIcon={if(query.isNotEmpty())IconButton(onClick={query=""}){Icon(Icons.Default.Close,"Clear search")}})
+  Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+   FilterChip(selected=inboxFilter=="all",onClick={inboxFilter="all"},label={Text("All")})
+   FilterChip(selected=inboxFilter=="direct",onClick={inboxFilter="direct"},label={Text("Direct")})
+   FilterChip(selected=inboxFilter=="groups",onClick={inboxFilter="groups"},label={Text("Groups")})
+   Spacer(Modifier.weight(1f));IconButton(onClick={scope.launch{loading=true;refresh()}},modifier=Modifier.size(40.dp)){Icon(Icons.Default.Refresh,"Refresh inbox")}
+  }
   when{
-   loading->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+   loading&&conversations.isEmpty()->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
    error!=null&&conversations.isEmpty()->Column(Modifier.fillMaxSize().padding(24.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(Icons.Default.CloudOff,null,tint=MaterialTheme.colorScheme.error,modifier=Modifier.size(40.dp));Text(error!!,color=MaterialTheme.colorScheme.error);TextButton(onClick={scope.launch{loading=true;refresh()}}){Text("Try again")}}
    conversations.isEmpty()->Column(Modifier.fillMaxSize().padding(28.dp),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(Icons.Default.ChatBubbleOutline,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(54.dp));Spacer(Modifier.height(12.dp));Text("Start a conversation",fontSize=21.sp,fontWeight=FontWeight.Bold);Text("Find someone on SOCIALX and say hello.",color=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.height(14.dp));Button(onClick=onNew){Text("New message")}}
    visibleConversations.isEmpty()->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text(if(query.isBlank())"Start a conversation" else "No conversations match that search.",color=MaterialTheme.colorScheme.onSurfaceVariant)}
@@ -82,7 +89,7 @@ private fun InboxScreen(api:SocialXApi,onNew:()->Unit,onOpen:(ConversationDto)->
      Row(Modifier.fillMaxWidth().clickable{onOpen(c)}.padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
       if(c.type=="group")Box(Modifier.size(54.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Icon(Icons.Default.Groups,null,tint=MaterialTheme.colorScheme.onPrimaryContainer,modifier=Modifier.size(28.dp))}else Avatar(peer?.avatarUrl,title,54)
       Spacer(Modifier.width(13.dp))
-      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp);Text(c.lastMessage?.ifBlank{"Say hello 👋"}?:"Say hello 👋",maxLines=1,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+      Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp);Text(c.lastMessage?.ifBlank{"Start a conversation"}?:"Start a conversation",maxLines=1,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant);if(c.type=="group")Text("${c.participants.size+1} members · Group",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.outline)}
       Text(timeLabel(c.lastMessageAt?:c.updatedAt),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.outline)
      }
      HorizontalDivider(Modifier.padding(start=82.dp),color=MaterialTheme.colorScheme.outlineVariant.copy(alpha=.55f))
@@ -177,7 +184,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
    IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")}
    if(conversation.type=="group")Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Icon(Icons.Default.Groups,null,tint=MaterialTheme.colorScheme.onPrimaryContainer)}else Avatar(peer?.avatarUrl,title,42)
    Spacer(Modifier.width(10.dp))
-   Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=1);Text(if(conversation.type=="group")"${conversation.participants.size+1} members" else peer?.username?.let{"@$it"}?:"SOCIALX conversation",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+   Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=1);Text(if(conversation.type=="group")"${conversation.participants.size+1} members · Group chat" else peer?.username?.let{"@$it"}?:"SOCIALX conversation",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
    if(conversation.type!="group")IconButton(onClick={nicknameInput=nickname.orEmpty();nicknameDialog=true}){Icon(Icons.Default.Edit,"Set nickname")}
   }
   HorizontalDivider()
