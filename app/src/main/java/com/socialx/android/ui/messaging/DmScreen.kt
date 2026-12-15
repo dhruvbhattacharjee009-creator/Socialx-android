@@ -74,7 +74,7 @@ private fun InboxScreen(api:SocialXApi,user:UserDto,onNew:()->Unit,onOpen:(Conve
   conversations=withContext(Dispatchers.IO){localStore.conversations(user.id)}
   loading=conversations.isEmpty()
   runCatching{api.settings()}.getOrNull()?.let{if(it.isSuccessful)receipts=it.body()?.readReceiptsEnabled?:true}
-  while(isActive){refresh();delay(15000)}
+  while(isActive){refresh();delay(30000)}
  }
  Column(Modifier.fillMaxSize()){
   Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
@@ -197,7 +197,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
    }
   }
   if(conversation.type!="group")runCatching{api.nickname(conversation.id)}.getOrNull()?.let{if(it.isSuccessful)nickname=it.body()?.nickname}
-  while(isActive){load();delay(8000)}
+  while(isActive){load();delay(20000)}
  }
  LaunchedEffect(messages.size){if(messages.isNotEmpty())listState.animateScrollToItem(messages.lastIndex)}
  suspend fun send(){
