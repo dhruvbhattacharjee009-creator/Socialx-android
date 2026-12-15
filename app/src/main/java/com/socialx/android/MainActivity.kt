@@ -89,7 +89,9 @@ class MainActivity:ComponentActivity(){
   Column(Modifier.fillMaxSize().padding(padding)){
    Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
     Column(Modifier.weight(1f)){Text("SOCIALX",fontSize=22.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp);Text("Connect. Create. Build.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-    IconButton(onClick=onThemeToggle){Icon(Icons.Default.Contrast,"Switch black / white theme")}\n    IconButton(onClick={selected=Destination.Moments}){Icon(Icons.Default.AutoAwesome,"Moments")}\n    IconButton(onClick={selected=Destination.Notifications}){Icon(Icons.Default.NotificationsNone,"Notifications")}
+    IconButton(onClick=onThemeToggle){Icon(Icons.Default.Contrast,"Switch black / white theme")}
+    IconButton(onClick={selected=Destination.Moments}){Icon(Icons.Default.AutoAwesome,"Moments")}
+    IconButton(onClick={selected=Destination.Notifications}){Icon(Icons.Default.NotificationsNone,"Notifications")}
     Text(user.name,style=MaterialTheme.typography.labelMedium)
     IconButton(onClick={scope.launch{try{api.logout()}catch(_:Exception){};ApiClient.clearSession();onSignedOut()}}){Icon(Icons.Default.Logout,"Sign out")}
    }
