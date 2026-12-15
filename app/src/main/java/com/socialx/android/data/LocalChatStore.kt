@@ -10,6 +10,7 @@ import android.util.Base64
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import java.nio.charset.StandardCharsets
+import java.time.Instant
 import java.security.KeyStore
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -71,7 +72,13 @@ class LocalChatStore(context: Context) : SQLiteOpenHelper(context.applicationCon
         readableDatabase.query("messages", arrayOf("payload"), "user_id=? AND conversation_id=?", arrayOf(userId, conversationId), null, null, "created_at ASC").use { c ->
             while (c.moveToNext()) runCatching { gson.fromJson(decrypt(c.getString(0)), MessageDto::class.java) }.getOrNull()?.let(result::add)
         }
-        return result
+        val now = Instant.now()
+        val expired = result.filter { message ->
+            val expiry = runCatching { message.expiresAt?.let(Instant::parse) }.getOrNull()
+            expiry != null && !expiry.isAfter(now)
+        }
+        expired.forEach { removeMessage(userId, conversationId, it.id) }
+        return result.filterNot { it in expired }
     }
 
     @Synchronized fun removeMessage(userId: String, conversationId: String, messageId: String) {
