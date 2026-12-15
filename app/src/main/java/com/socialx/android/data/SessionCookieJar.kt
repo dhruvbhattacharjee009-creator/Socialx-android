@@ -57,9 +57,9 @@ class SessionCookieJar(context: Context) : CookieJar {
     }
 
     private fun readCookies(): MutableList<Cookie> {
-        if (prefs == null) return memoryOnlyCookies.toMutableList()
+        val storage = prefs ?: return memoryOnlyCookies.toMutableList()
         return runCatching {
-        val raw = prefs.getString(KEY, null) ?: return mutableListOf()
+        val raw = storage.getString(KEY, null) ?: return mutableListOf()
         val type = object : TypeToken<List<Cookie>>() {}.type
         gson.fromJson<List<Cookie>>(raw, type)?.toMutableList() ?: mutableListOf()
     }.getOrElse { mutableListOf() }
