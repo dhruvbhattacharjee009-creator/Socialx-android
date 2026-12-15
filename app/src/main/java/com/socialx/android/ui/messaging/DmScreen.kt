@@ -172,7 +172,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
      Column(Modifier.fillMaxWidth(),horizontalAlignment=if(mine)Alignment.End else Alignment.Start){
       Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start){
        if(!mine){Avatar(m.senderAvatarUrl,m.senderName?:title,28);Spacer(Modifier.width(7.dp))}
-       Surface(color=if(mine)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=if(mine)18.dp else 5.dp,bottomEnd=if(mine)5.dp else 18.dp),modifier=Modifier.widthIn(max=300.dp).combinedClickable(onClick={},onLongClick={if(mine)selectedMessage=m}){
+       Surface(color=if(mine)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=if(mine)18.dp else 5.dp,bottomEnd=if(mine)5.dp else 18.dp),modifier=Modifier.widthIn(max=300.dp).combinedClickable(onClick={},onLongClick={if(mine)selectedMessage=m})){
         Text(m.content,Modifier.padding(horizontal=14.dp,vertical=10.dp),color=if(mine)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
        }
       }
