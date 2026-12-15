@@ -26,16 +26,16 @@ class SessionCookieJar(context: Context) : CookieJar {
             EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
             EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
         )
-    }.getOrElse {
-        context.applicationContext.getSharedPreferences("socialx_session_fallback", Context.MODE_PRIVATE)
-    }
+    }.getOrNull()
+    private val memoryOnlyCookies = mutableListOf<Cookie>()
 
     @Synchronized
     override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
         val all = readCookies().filterNot { old -> cookies.any { it.name == old.name && it.domain == old.domain && it.path == old.path } }
             .toMutableList()
         all.addAll(cookies.filterNot { it.expiresAt < System.currentTimeMillis() })
-        prefs.edit().putString(KEY, gson.toJson(all)).apply()
+        if (prefs != null) prefs.edit().putString(KEY, gson.toJson(all)).apply()
+        else { memoryOnlyCookies.clear(); memoryOnlyCookies.addAll(all) }
     }
 
     @Synchronized
@@ -43,20 +43,27 @@ class SessionCookieJar(context: Context) : CookieJar {
         val now = System.currentTimeMillis()
         val all = readCookies()
         val valid = all.filter { it.expiresAt >= now }
-        if (valid.size != all.size) prefs.edit().putString(KEY, gson.toJson(valid)).apply()
+        if (valid.size != all.size) {
+            if (prefs != null) prefs.edit().putString(KEY, gson.toJson(valid)).apply()
+            else { memoryOnlyCookies.clear(); memoryOnlyCookies.addAll(valid) }
+        }
         return valid.filter { it.matches(url) }
     }
 
     @Synchronized
     fun clear() {
-        prefs.edit().remove(KEY).apply()
+        prefs?.edit()?.remove(KEY)?.apply()
+        memoryOnlyCookies.clear()
     }
 
-    private fun readCookies(): MutableList<Cookie> = runCatching {
+    private fun readCookies(): MutableList<Cookie> {
+        if (prefs == null) return memoryOnlyCookies.toMutableList()
+        return runCatching {
         val raw = prefs.getString(KEY, null) ?: return mutableListOf()
         val type = object : TypeToken<List<Cookie>>() {}.type
         gson.fromJson<List<Cookie>>(raw, type)?.toMutableList() ?: mutableListOf()
     }.getOrElse { mutableListOf() }
+    }
 
     private companion object { const val KEY = "cookies" }
 }
