@@ -81,6 +81,15 @@ class LocalChatStore(context: Context) : SQLiteOpenHelper(context.applicationCon
         return result.filterNot { it in expired }
     }
 
+    @Synchronized fun clearUser(userId: String) {
+        writableDatabase.beginTransaction()
+        try {
+            writableDatabase.delete("messages", "user_id=?", arrayOf(userId))
+            writableDatabase.delete("conversations", "user_id=?", arrayOf(userId))
+            writableDatabase.setTransactionSuccessful()
+        } finally { writableDatabase.endTransaction() }
+    }
+
     @Synchronized fun removeMessage(userId: String, conversationId: String, messageId: String) {
         writableDatabase.delete("messages", "user_id=? AND conversation_id=? AND message_id=?", arrayOf(userId, conversationId, messageId))
     }
