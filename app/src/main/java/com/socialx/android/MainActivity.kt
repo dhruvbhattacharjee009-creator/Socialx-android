@@ -117,7 +117,12 @@ class MainActivity:ComponentActivity(){
     onDismissRequest={guideOpen=false},
     title={Text("Meet your SOCIALX guide")},
     text={Column(verticalArrangement=Arrangement.spacedBy(12.dp),horizontalAlignment=Alignment.CenterHorizontally){
-     Box(Modifier.size(76.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Icon(Icons.Default.AutoAwesome,null,Modifier.size(38.dp),tint=MaterialTheme.colorScheme.onPrimaryContainer)}
+     Box(Modifier.size(76.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){
+      Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(7.dp)){
+       Row(horizontalArrangement=Arrangement.spacedBy(12.dp)){Box(Modifier.size(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onPrimaryContainer));Box(Modifier.size(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onPrimaryContainer))}
+       Box(Modifier.width(22.dp).height(6.dp).clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.onPrimaryContainer))
+      }
+     }
      Text("Xylo",fontWeight=FontWeight.Bold,fontSize=20.sp)
      Text(guideSteps[guideStep],style=MaterialTheme.typography.bodyMedium)
      Text("${guideStep+1} of ${guideSteps.size}",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
