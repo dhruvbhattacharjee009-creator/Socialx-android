@@ -31,6 +31,12 @@ interface SocialXApi {
  @PUT("api/conversations/{id}/nickname") suspend fun setNickname(@Path("id") id:String,@Body body:Map<String,String>):Response<NicknameResponse>
  @GET("api/settings") suspend fun settings():Response<ReadReceiptSettings>
  @PATCH("api/settings") suspend fun updateSettings(@Body body:Map<String,Boolean>):Response<ReadReceiptSettings>
+ @GET("api/notifications") suspend fun notifications():Response<NotificationsResponse>
+ @PATCH("api/notifications") suspend fun markNotificationsRead(@Body body:Map<String,String> = emptyMap()):Response<Map<String,Any>>
+ @GET("api/moments") suspend fun moments():Response<MomentsResponse>
+ @POST("api/moments") suspend fun createMoment(@Body body:Map<String,String>):Response<CreatedMomentResponse>
+ @POST("api/moments/{id}/view") suspend fun viewMoment(@Path("id") id:String):Response<Map<String,Any>>
+ @POST("api/moments/{id}/reaction") suspend fun reactToMoment(@Path("id") id:String,@Body body:Map<String,String>):Response<Map<String,Any>>
 }
 object ApiClient {
  @Volatile private var instance:SocialXApi?=null
