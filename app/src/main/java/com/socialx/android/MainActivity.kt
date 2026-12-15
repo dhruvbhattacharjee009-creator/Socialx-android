@@ -30,7 +30,7 @@ import kotlinx.coroutines.launch
 
 private enum class Destination(val label:String){Home("Home"),Explore("Explore"),Moments("Moments"),Create("Create"),Messages("Messages"),Profile("Profile"),Notifications("Alerts")}
 class MainActivity:ComponentActivity(){
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val api=ApiClient.api(applicationContext);setContent{var dark by remember{mutableStateOf(true)};SocialXTheme(dark){SocialXRoot(api,{dark=!dark})}}}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val api=ApiClient.api(applicationContext);val prefs=getSharedPreferences("socialx_ui",MODE_PRIVATE);setContent{var dark by remember{mutableStateOf(prefs.getBoolean("dark_theme",true))};SocialXTheme(dark){SocialXRoot(api,{dark=!dark;prefs.edit().putBoolean("dark_theme",dark).apply()})}}}
 }
 
 @Composable private fun SocialXRoot(api:SocialXApi,onThemeToggle:()->Unit){
