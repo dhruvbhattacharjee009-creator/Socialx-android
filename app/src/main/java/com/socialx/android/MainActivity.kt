@@ -17,6 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -28,6 +29,8 @@ import com.socialx.android.data.*
 import com.socialx.android.ui.theme.SocialXTheme
 import com.socialx.android.ui.messaging.DmScreen
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private enum class Destination(val label:String){Home("Home"),Explore("Explore"),Moments("Moments"),Create("Create"),Messages("Messages"),Profile("Profile"),Notifications("Alerts"),Saved("Saved")}
 class MainActivity:ComponentActivity(){
@@ -111,7 +114,7 @@ class MainActivity:ComponentActivity(){
     IconButton(onClick={selected=Destination.Notifications}){Icon(Icons.Default.NotificationsNone,"Notifications")}
     Text(user.name,style=MaterialTheme.typography.labelMedium)
     IconButton(onClick={accountSettingsOpen=true}){Icon(Icons.Default.Settings,"Account settings")}
-    IconButton(onClick={scope.launch{try{api.logout()}catch(_:Exception){};ApiClient.clearSession();onSignedOut()}}){Icon(Icons.Default.Logout,"Sign out")}
+    IconButton(onClick={scope.launch{try{api.logout()}catch(_:Exception){};runCatching{clearLocalChat()};ApiClient.clearSession();onSignedOut()}}){Icon(Icons.Default.Logout,"Sign out")}
    }
    if(guideOpen)AlertDialog(
     onDismissRequest={guideOpen=false},
@@ -163,7 +166,7 @@ class MainActivity:ComponentActivity(){
      }
     }
    }},
-   confirmButton={TextButton(enabled=!deleteBusy&&deletePassword.length>=10&&deleteConfirmation=="DELETE",onClick={scope.launch{deleteBusy=true;deleteError=null;try{val r=api.deleteAccount(mapOf("password" to deletePassword,"confirmation" to deleteConfirmation));if(r.isSuccessful){ApiClient.clearSession();onSignedOut()}else deleteError=r.errorText()}catch(_:Exception){deleteError="Couldn't delete the account. Check your connection and try again."};deleteBusy=false}}){if(deleteBusy)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)else Text("Permanently delete",color=MaterialTheme.colorScheme.error)}},
+   confirmButton={TextButton(enabled=!deleteBusy&&deletePassword.length>=10&&deleteConfirmation=="DELETE",onClick={scope.launch{deleteBusy=true;deleteError=null;try{val r=api.deleteAccount(mapOf("password" to deletePassword,"confirmation" to deleteConfirmation));if(r.isSuccessful){runCatching{clearLocalChat()};ApiClient.clearSession();onSignedOut()}else deleteError=r.errorText()}catch(_:Exception){deleteError="Couldn't delete the account. Check your connection and try again."};deleteBusy=false}}){if(deleteBusy)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)else Text("Permanently delete",color=MaterialTheme.colorScheme.error)}},
    dismissButton={TextButton(enabled=!deleteBusy,onClick={accountSettingsOpen=false}){Text("Cancel")}}
   )
   when(selected){Destination.Home->FeedScreen(api);Destination.Saved->SavedPostsScreen(api);Destination.Explore->ExploreScreen(api);Destination.Create->CreateScreen(api);Destination.Profile->ProfileScreen(api,user);Destination.Messages->DmScreen(api,user);Destination.Moments->com.socialx.android.ui.MomentsScreen(api,user);Destination.Notifications->com.socialx.android.ui.NotificationsScreen(api)}
