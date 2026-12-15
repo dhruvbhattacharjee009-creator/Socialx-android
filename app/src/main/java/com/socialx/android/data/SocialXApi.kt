@@ -20,6 +20,8 @@ interface SocialXApi {
  @POST("api/posts/{id}/repost") suspend fun repost(@Path("id") id:String,@Body body:Map<String,String>):Response<RepostResponse>
  @DELETE("api/posts/{id}/repost") suspend fun removeRepost(@Path("id") id:String):Response<RepostResponse>
  @GET("api/profile") suspend fun profile():Response<ProfileResponse>
+ @GET("api/profile/{username}") suspend fun publicProfile(@Path(value="username",encoded=true) username:String):Response<PublicProfileResponse>
+ @GET("api/users/{id}/connections") suspend fun connections(@Path("id") id:String,@Query("type") type:String):Response<MembersResponse>
  @PUT("api/profile") suspend fun updateProfile(@Body body:Map<String,Any>):Response<ProfileResponse>
  @GET("api/discover") suspend fun discover(@Query("q") query:String=""):Response<MembersResponse>
  @POST("api/users/{id}/follow") suspend fun toggleFollow(@Path("id") id:String):Response<FollowResponse>
