@@ -85,6 +85,7 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun MainApp(api:SocialXApi,user:UserDto,onThemeToggle:()->Unit,onSignedOut:()->Unit){
  var selected by remember{mutableStateOf(Destination.Home)}
+ var headerMenuExpanded by remember{mutableStateOf(false)}
  var accountSettingsOpen by remember{mutableStateOf(false)}
  var deletePassword by remember{mutableStateOf("")}
  var deleteConfirmation by remember{mutableStateOf("")}
@@ -107,16 +108,20 @@ class MainActivity:ComponentActivity(){
   NavigationBarItem(selected==d,{selected=d},{Icon(icon,d.label)},label=null,alwaysShowLabel=false)
  }}}){padding->
   Column(Modifier.fillMaxSize().padding(padding)){
-   Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
-    Column(Modifier.weight(1f)){Text("SOCIALX",fontSize=22.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp);Text("Connect. Create. Build.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-    IconButton(onClick={guideStep=0;guideOpen=true}){Icon(Icons.Default.AutoAwesome,"SOCIALX guide")}
-     IconButton(onClick=onThemeToggle){Icon(Icons.Default.Contrast,"Switch black / white theme")}
-    IconButton(onClick={selected=Destination.Saved}){Icon(Icons.Default.BookmarkBorder,"Saved posts")}
-    IconButton(onClick={selected=Destination.Moments}){Icon(Icons.Default.AutoAwesome,"Moments")}
+   Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){
+    Text("SOCIALX",modifier=Modifier.weight(1f),fontSize=22.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp,maxLines=1)
+    IconButton(onClick=onThemeToggle){Icon(Icons.Default.Contrast,"Switch black / white theme")}
     IconButton(onClick={selected=Destination.Notifications}){Icon(Icons.Default.NotificationsNone,"Notifications")}
-    Text(user.name,style=MaterialTheme.typography.labelMedium)
-    IconButton(onClick={accountSettingsOpen=true}){Icon(Icons.Default.Settings,"Account settings")}
-    IconButton(onClick={scope.launch{try{api.logout()}catch(_:Exception){};runCatching{clearLocalChat()};ApiClient.clearSession();onSignedOut()}}){Icon(Icons.Default.Logout,"Sign out")}
+    Box{
+     IconButton(onClick={headerMenuExpanded=true}){Icon(Icons.Default.MoreVert,"More options")}
+     DropdownMenu(expanded=headerMenuExpanded,onDismissRequest={headerMenuExpanded=false}){
+      DropdownMenuItem(text={Text("SOCIALX guide")},leadingIcon={Icon(Icons.Default.AutoAwesome,null)},onClick={headerMenuExpanded=false;guideStep=0;guideOpen=true})
+      DropdownMenuItem(text={Text("Saved posts")},leadingIcon={Icon(Icons.Default.BookmarkBorder,null)},onClick={headerMenuExpanded=false;selected=Destination.Saved})
+      DropdownMenuItem(text={Text("Moments")},leadingIcon={Icon(Icons.Default.AutoAwesome,null)},onClick={headerMenuExpanded=false;selected=Destination.Moments})
+      DropdownMenuItem(text={Text("Settings & privacy")},leadingIcon={Icon(Icons.Default.Settings,null)},onClick={headerMenuExpanded=false;accountSettingsOpen=true})
+      DropdownMenuItem(text={Text("Sign out")},leadingIcon={Icon(Icons.Default.Logout,null)},onClick={headerMenuExpanded=false;scope.launch{try{api.logout()}catch(_:Exception){};runCatching{clearLocalChat()};ApiClient.clearSession();onSignedOut()}})
+     }
+    }
    }
    if(guideOpen)AlertDialog(
     onDismissRequest={guideOpen=false},
