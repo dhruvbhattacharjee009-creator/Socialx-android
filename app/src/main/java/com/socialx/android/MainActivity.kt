@@ -75,7 +75,7 @@ class MainActivity:ComponentActivity(){
 @Composable private fun MainApp(api:SocialXApi,user:UserDto,onSignedOut:()->Unit){
  var selected by remember{mutableStateOf(Destination.Home)}
  val scope= rememberCoroutineScope()
- Scaffold(bottomBar={NavigationBar{Destination.entries.forEach{d->
+ Scaffold(bottomBar={NavigationBar{Destination.entries.filter{it!=Destination.Notifications}.forEach{d->
   val icon=when(d){Destination.Home->Icons.Default.Home;Destination.Explore->Icons.Default.Explore;Destination.Create->Icons.Default.AddCircle;Destination.Messages->Icons.Default.ChatBubbleOutline;Destination.Profile->Icons.Default.Person;Destination.Moments->Icons.Default.AutoAwesome;Destination.Notifications->Icons.Default.Notifications}
   NavigationBarItem(selected==d,{selected=d},{Icon(icon,d.label)},label={Text(d.label)})
  }}}){padding->
