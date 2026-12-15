@@ -171,17 +171,65 @@ class MainActivity:ComponentActivity(){
 }
 
 @Composable private fun ProfileScreen(api:SocialXApi,user:UserDto){
- var profile by remember{mutableStateOf<ProfileDto?>(null)};var error by remember{mutableStateOf<String?>(null)}
- LaunchedEffect(Unit){try{val r=api.profile();if(r.isSuccessful)profile=r.body()?.profile else error=r.errorText()}catch(_:Exception){error="Unable to load profile."}}
- val p = profile
- Column(Modifier.fillMaxSize().padding(22.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-  if(!p?.avatarUrl.isNullOrBlank())AsyncImage(p?.avatarUrl,null,Modifier.size(88.dp).clip(CircleShape))
-  Text(user.name,fontSize=25.sp,fontWeight=FontWeight.Bold);Text(user.email,color=MaterialTheme.colorScheme.onSurfaceVariant)
-  Text("@"+(p?.username?:"loading"),color=MaterialTheme.colorScheme.primary)
-  if(!p?.headline.isNullOrBlank())Text(p?.headline.orEmpty())
-  if(!p?.bio.isNullOrBlank())Text(p?.bio.orEmpty())
-  if(!p?.college.isNullOrBlank())Text(p?.college.orEmpty())
-  if(error!=null)Text(error!!,color=MaterialTheme.colorScheme.error)
+ var profile by remember{mutableStateOf<ProfileDto?>(null)}
+ var error by remember{mutableStateOf<String?>(null)}
+ var loading by remember{mutableStateOf(true)}
+ var editing by remember{mutableStateOf(false)}
+ var saving by remember{mutableStateOf(false)}
+ var username by remember{mutableStateOf("")}
+ var headline by remember{mutableStateOf("")}
+ var bio by remember{mutableStateOf("")}
+ var college by remember{mutableStateOf("")}
+ var avatarUrl by remember{mutableStateOf("")}
+ val scope= rememberCoroutineScope()
+ fun applyProfile(p:ProfileDto?){profile=p;username=p?.username.orEmpty();headline=p?.headline.orEmpty();bio=p?.bio.orEmpty();college=p?.college.orEmpty();avatarUrl=p?.avatarUrl.orEmpty()}
+ LaunchedEffect(Unit){try{val r=api.profile();if(r.isSuccessful)applyProfile(r.body()?.profile)else error=r.errorText()}catch(_:Exception){error="Unable to load your profile."};loading=false}
+ Column(Modifier.fillMaxSize().padding(horizontal=18.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(14.dp)){
+  Row(verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f)){Text("Your profile",fontSize=26.sp,fontWeight=FontWeight.Bold);Text("Your identity on SOCIALX",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+   OutlinedButton(onClick={editing=true},enabled=!loading){Icon(Icons.Default.Edit,null);Spacer(Modifier.width(6.dp));Text("Edit")}
+  }
+  if(loading)Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+  else{
+   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+    Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.Start){
+     if(!profile?.avatarUrl.isNullOrBlank())AsyncImage(profile?.avatarUrl,null,Modifier.size(88.dp).clip(CircleShape))
+     else Box(Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Text(user.name.take(1).uppercase(),fontSize=30.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer)}
+     Text(user.name,fontSize=24.sp,fontWeight=FontWeight.Bold)
+     Text("@"+(profile?.username?: "set_username"),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.SemiBold)
+     Text(user.email,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     if(!profile?.headline.isNullOrBlank())Text(profile?.headline.orEmpty(),fontWeight=FontWeight.Medium)
+     if(!profile?.bio.isNullOrBlank())Text(profile?.bio.orEmpty(),style=MaterialTheme.typography.bodyMedium)
+     if(!profile?.college.isNullOrBlank())Row(verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.School,null,tint=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.width(8.dp));Text(profile?.college.orEmpty(),style=MaterialTheme.typography.bodySmall)}
+     if(!profile?.course.isNullOrBlank())Text(profile?.course.orEmpty(),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     if(!profile?.websiteUrl.isNullOrBlank())Text(profile?.websiteUrl.orEmpty(),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
+    }
+   }
+   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.55f))){
+    Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+     Text("Make your profile yours",fontWeight=FontWeight.SemiBold)
+     Text("Add a short introduction, your interests and where you're learning or building.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+   }
+   if(error!=null)Text(error!!,color=MaterialTheme.colorScheme.error)
+  }
  }
+ if(editing)AlertDialog(onDismissRequest={if(!saving)editing=false},title={Text("Edit profile")},text={
+  Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+   OutlinedTextField(username,{username=it.take(24)},label={Text("Username")},singleLine=true)
+   OutlinedTextField(headline,{headline=it.take(100)},label={Text("Headline")},singleLine=true)
+   OutlinedTextField(bio,{bio=it.take(500)},label={Text("About you")},minLines=3,maxLines=4)
+   OutlinedTextField(college,{college=it.take(120)},label={Text("School / college")},singleLine=true)
+   OutlinedTextField(avatarUrl,{avatarUrl=it.take(500)},label={Text("Profile photo URL (HTTPS)")},singleLine=true)
+   if(error!=null)Text(error!!,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+  }
+ },confirmButton={TextButton(enabled=!saving&&username.trim().length>=3,onClick={scope.launch{
+  saving=true;error=null
+  try{
+   val r=api.updateProfile(mapOf("username" to username.trim().removePrefix("@"),"headline" to headline.trim(),"bio" to bio.trim(),"college" to college.trim(),"avatarUrl" to avatarUrl.trim(),"isDiscoverable" to true))
+   if(r.isSuccessful){applyProfile(r.body()?.profile);editing=false}else error=r.errorText()
+  }catch(_:Exception){error="Couldn't save your profile. Try again."}
+  saving=false
+ }}){if(saving)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)else Text("Save changes")}},dismissButton={TextButton(onClick={editing=false},enabled=!saving){Text("Cancel")}})
 }
 @Composable private fun InfoScreen(title:String,message:String){Box(Modifier.fillMaxSize().padding(24.dp),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.AutoAwesome,null,tint=MaterialTheme.colorScheme.primary,modifier=Modifier.size(42.dp));Spacer(Modifier.height(12.dp));Text(title,fontSize=24.sp,fontWeight=FontWeight.Bold);Text(message,color=MaterialTheme.colorScheme.onSurfaceVariant)}}}

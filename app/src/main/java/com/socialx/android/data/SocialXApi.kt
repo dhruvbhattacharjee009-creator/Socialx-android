@@ -15,6 +15,7 @@ interface SocialXApi {
  @POST("api/posts") suspend fun createPost(@Body body:Map<String,String>):Response<Map<String,Any>>
  @POST("api/posts/{id}/like") suspend fun like(@Path("id") id:String):Response<Map<String,Any>>
  @GET("api/profile") suspend fun profile():Response<ProfileResponse>
+ @PUT("api/profile") suspend fun updateProfile(@Body body:Map<String,Any>):Response<ProfileResponse>
  @GET("api/discover") suspend fun discover(@Query("q") query:String=""):Response<MembersResponse>
  @POST("api/users/{id}/follow") suspend fun toggleFollow(@Path("id") id:String):Response<FollowResponse>
  @GET("api/conversations") suspend fun conversations():Response<ConversationsResponse>
