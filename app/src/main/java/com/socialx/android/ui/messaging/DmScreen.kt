@@ -101,22 +101,39 @@ private fun InboxScreen(api:SocialXApi,onNew:()->Unit,onOpen:(ConversationDto)->
 
 @Composable
 private fun NewMessageScreen(api:SocialXApi,onBack:()->Unit,onOpened:(String)->Unit){
- var query by remember{mutableStateOf("")};var members by remember{mutableStateOf<List<MemberDto>>(emptyList())}
- var loading by remember{mutableStateOf(false)};var error by remember{mutableStateOf<String?>(null)}
+ var query by remember{mutableStateOf("")}
+ var members by remember{mutableStateOf<List<MemberDto>>(emptyList())}
+ var loading by remember{mutableStateOf(false)}
+ var error by remember{mutableStateOf<String?>(null)}
+ var groupMode by remember{mutableStateOf(false)}
+ var groupTitle by remember{mutableStateOf("")}
+ var selectedMembers by remember{mutableStateOf<Set<String>>(emptySet())}
  val scope= rememberCoroutineScope()
  fun search(q:String){scope.launch{loading=true;error=null;try{val r=api.discover(q);if(r.isSuccessful)members=r.body()?.members.orEmpty() else error=r.errorText()}catch(_:Exception){error="Search is unavailable right now."};loading=false}}
+ fun startDirect(member:MemberDto){scope.launch{loading=true;error=null;try{val r=api.createConversation(mapOf("type" to "direct","memberIds" to listOf(member.id)));if(r.isSuccessful)r.body()?.conversationId?.let(onOpened)else error=r.errorText()}catch(_:Exception){error="Couldn't start this conversation."};loading=false}}
+ fun createGroup(){if(groupTitle.isBlank()||selectedMembers.isEmpty())return;scope.launch{loading=true;error=null;try{val r=api.createConversation(mapOf("type" to "group","title" to groupTitle.trim(),"memberIds" to selectedMembers.toList()));if(r.isSuccessful)r.body()?.conversationId?.let(onOpened)else error=r.errorText()}catch(_:Exception){error="Couldn't create this group."};loading=false}}
  LaunchedEffect(Unit){search("")}
  Column(Modifier.fillMaxSize()){
-  Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")};Text("New message",fontSize=22.sp,fontWeight=FontWeight.Bold)}
-  OutlinedTextField(query,{query=it},placeholder={Text("Search people by name or username")},leadingIcon={Icon(Icons.Default.Search,null)},singleLine=true,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp))
-  Button(onClick={search(query.trim())},enabled=!loading,modifier=Modifier.padding(horizontal=16.dp,vertical=8.dp)){Text("Search people")}
+  Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+   IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")}
+   Text(if(groupMode)"New group" else "New message",fontSize=22.sp,fontWeight=FontWeight.Bold,modifier=Modifier.weight(1f))
+   TextButton(onClick={groupMode=!groupMode;selectedMembers=emptySet();error=null}){Text(if(groupMode)"Direct" else "Group")}
+  }
+  if(groupMode)OutlinedTextField(groupTitle,{groupTitle=it.take(60)},placeholder={Text("Group name")},singleLine=true,shape=RoundedCornerShape(16.dp),modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=4.dp))
+  OutlinedTextField(query,{query=it},placeholder={Text("Search people by name or username")},leadingIcon={Icon(Icons.Default.Search,null)},singleLine=true,shape=RoundedCornerShape(18.dp),modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=6.dp))
+  Button(onClick={search(query.trim())},enabled=!loading,modifier=Modifier.padding(horizontal=16.dp,vertical=6.dp)){Text("Search people")}
+  if(groupMode)Text("${selectedMembers.size} selected · Choose people to add",style=MaterialTheme.typography.labelMedium,color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(horizontal=18.dp,vertical=4.dp))
   if(loading)LinearProgressIndicator(Modifier.fillMaxWidth())
   if(error!=null)Text(error!!,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(16.dp))
-  LazyColumn{items(members,key={it.id}){m->
-   Row(Modifier.fillMaxWidth().clickable(enabled=!loading){scope.launch{loading=true;try{val r=api.createConversation(mapOf("type" to "direct","memberIds" to listOf(m.id)));if(r.isSuccessful)r.body()?.conversationId?.let(onOpened)else error=r.errorText()}catch(_:Exception){error="Couldn't start this conversation."};loading=false}}.padding(horizontal=16.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
-    Avatar(m.avatarUrl,m.name,46);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(m.name,fontWeight=FontWeight.SemiBold);Text("@${m.username?:"member"}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)};Icon(Icons.Default.Send,null,tint=MaterialTheme.colorScheme.primary)
+  LazyColumn(Modifier.weight(1f)){items(members,key={it.id}){m->
+   val selected=m.id in selectedMembers
+   Row(Modifier.fillMaxWidth().clickable(enabled=!loading){if(groupMode)selectedMembers=if(selected)selectedMembers-m.id else selectedMembers+m.id else startDirect(m)}.padding(horizontal=16.dp,vertical=11.dp),verticalAlignment=Alignment.CenterVertically){
+    Avatar(m.avatarUrl,m.name,46);Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(m.name,fontWeight=FontWeight.SemiBold);Text("@${m.username?:"member"}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+    if(groupMode)Checkbox(checked=selected,onCheckedChange={checked->selectedMembers=if(checked)selectedMembers+m.id else selectedMembers-m.id},enabled=!loading)
+    else Icon(Icons.Default.Send,null,tint=MaterialTheme.colorScheme.primary)
    };HorizontalDivider(Modifier.padding(start=74.dp))
   }}
+  if(groupMode)Button(onClick={createGroup},enabled=!loading&&groupTitle.isNotBlank()&&selectedMembers.isNotEmpty(),modifier=Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=10.dp).height(50.dp)){Text(if(loading)"Creating…" else "Create group chat")}
  }
 }
 
@@ -143,7 +160,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
     if(response.isSuccessful) conversation = response.body()?.conversations?.firstOrNull { it.id == conversation.id } ?: conversation
    }
   }
-  runCatching{api.nickname(conversation.id)}.getOrNull()?.let{if(it.isSuccessful)nickname=it.body()?.nickname}
+  if(conversation.type!="group")runCatching{api.nickname(conversation.id)}.getOrNull()?.let{if(it.isSuccessful)nickname=it.body()?.nickname}
   while(isActive){load();delay(8000)}
  }
  LaunchedEffect(messages.size){if(messages.isNotEmpty())listState.animateScrollToItem(messages.lastIndex)}
@@ -158,7 +175,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
   Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
    IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")};Avatar(peer?.avatarUrl,title,42);Spacer(Modifier.width(10.dp))
    Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=1);Text(peer?.username?.let{"@$it"}?:"SOCIALX conversation",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-   IconButton(onClick={nicknameInput=nickname.orEmpty();nicknameDialog=true}){Icon(Icons.Default.Edit,"Set nickname")}
+   if(conversation.type!="group")IconButton(onClick={nicknameInput=nickname.orEmpty();nicknameDialog=true}){Icon(Icons.Default.Edit,"Set nickname")}
   }
   HorizontalDivider()
   Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha=.55f)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Timer,null,modifier=Modifier.size(16.dp),tint=MaterialTheme.colorScheme.onSecondaryContainer);Spacer(Modifier.width(7.dp));Text("Messages disappear after 72 hours",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSecondaryContainer)}
