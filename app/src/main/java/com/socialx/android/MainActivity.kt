@@ -189,24 +189,72 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun ExploreScreen(api:SocialXApi){
  var query by remember{mutableStateOf("")};var members by remember{mutableStateOf<List<MemberDto>>(emptyList())};var error by remember{mutableStateOf<String?>(null)}
+ var selectedMember by remember{mutableStateOf<MemberDto?>(null)}
  val scope= rememberCoroutineScope()
  fun search(q:String){scope.launch{try{val r=api.discover(q);if(r.isSuccessful){members=r.body()?.members.orEmpty();error=null}else error=r.errorText()}catch(_:Exception){error="Search failed. Check your connection."}}}
  LaunchedEffect(Unit){search("")}
+ if(selectedMember!=null){PublicMemberProfileScreen(api,selectedMember!!,{selectedMember=null});return}
  Column(Modifier.fillMaxSize().padding(14.dp)){
-  OutlinedTextField(query,{query=it},label={Text("Find people")},singleLine=true,modifier=Modifier.fillMaxWidth())
+  Text("Discover people",fontSize=25.sp,fontWeight=FontWeight.Bold)
+  Text("Find creators, follow their work and connect.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+  Spacer(Modifier.height(10.dp))
+  OutlinedTextField(query,{query=it},label={Text("Find people")},singleLine=true,modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),leadingIcon={Icon(Icons.Default.Search,null)})
   Button(onClick={search(query)},modifier=Modifier.padding(top=8.dp)){Text("Search")}
   if(error!=null)Text(error!!,color=MaterialTheme.colorScheme.error)
-  LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp)){
+  LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=20.dp)){
    items(members,key={it.id}){m->
     var following by remember(m.id){mutableStateOf(m.isFollowing)}
-    Card(Modifier.fillMaxWidth()){Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically){
-     if(!m.avatarUrl.isNullOrBlank())AsyncImage(m.avatarUrl,null,Modifier.size(42.dp).clip(CircleShape)) else Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Text(m.name.take(1))}
-     Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text(m.name,fontWeight=FontWeight.SemiBold);Text("@"+(m.username?:"member")+" · "+m.followers+" followers",style=MaterialTheme.typography.labelSmall)}
+    Card(Modifier.fillMaxWidth().clickable{selectedMember=m},shape=RoundedCornerShape(18.dp)){Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically){
+     if(!m.avatarUrl.isNullOrBlank())AsyncImage(m.avatarUrl,null,Modifier.size(52.dp).clip(CircleShape)) else Box(Modifier.size(52.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Text(m.name.take(1),fontWeight=FontWeight.Bold)}
+     Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(m.name,fontWeight=FontWeight.SemiBold);Text("@"+(m.username?:"member"),style=MaterialTheme.typography.labelSmall);Text(m.followers.toString()+" followers",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
      TextButton(onClick={scope.launch{try{val r=api.toggleFollow(m.id);if(r.isSuccessful)following=r.body()?.following?:following}catch(_:Exception){}}}){Text(if(following)"Following" else "Follow")}
     }}
    }
   }
  }
+}
+
+@Composable private fun PublicMemberProfileScreen(api:SocialXApi,member:MemberDto,onBack:()->Unit){
+ var profile by remember{mutableStateOf<ProfileDto?>(null)}
+ var posts by remember{mutableStateOf<List<PostDto>>(emptyList())}
+ var followers by remember{mutableStateOf<List<MemberDto>>(emptyList())}
+ var following by remember{mutableStateOf(member.isFollowing)}
+ var showFollowers by remember{mutableStateOf(false)}
+ var loading by remember{mutableStateOf(true)}
+ var error by remember{mutableStateOf<String?>(null)}
+ val scope= rememberCoroutineScope()
+ LaunchedEffect(member.id){try{val r=api.publicProfile(member.username.orEmpty());if(r.isSuccessful){profile=r.body()?.profile;posts=r.body()?.posts.orEmpty()}else error=r.errorText()}catch(_:Exception){error="Couldn't load this profile."};loading=false}
+ Column(Modifier.fillMaxSize()){
+  Row(Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically){IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")};Text("Profile",fontSize=22.sp,fontWeight=FontWeight.Bold)}
+  if(loading)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+  else if(profile==null)Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Text(error?:"Profile unavailable",color=MaterialTheme.colorScheme.error)}
+  else LazyColumn(contentPadding=PaddingValues(horizontal=16.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+   item{
+    Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.fillMaxWidth().padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+     Box(Modifier.fillMaxWidth().height(116.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceVariant))
+     Row(verticalAlignment=Alignment.CenterVertically){
+      if(!profile?.avatarUrl.isNullOrBlank())AsyncImage(profile?.avatarUrl,null,Modifier.size(84.dp).clip(CircleShape))else Box(Modifier.size(84.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Text(member.name.take(1),fontSize=28.sp,fontWeight=FontWeight.Bold)}
+      Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(member.name,fontSize=22.sp,fontWeight=FontWeight.Bold);Text("@"+(profile?.username?:member.username.orEmpty()),color=MaterialTheme.colorScheme.primary,fontWeight=FontWeight.SemiBold);if(!profile?.headline.isNullOrBlank())Text(profile?.headline.orEmpty(),style=MaterialTheme.typography.bodySmall)}
+     }
+     if(!profile?.bio.isNullOrBlank())Text(profile?.bio.orEmpty())
+     if(!profile?.college.isNullOrBlank())Text(profile?.college.orEmpty(),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly){
+      Column(horizontalAlignment=Alignment.CenterHorizontally){Text(posts.size.toString(),fontWeight=FontWeight.Bold,fontSize=19.sp);Text("Posts",style=MaterialTheme.typography.labelSmall)}
+      Column(Modifier.clickable{showFollowers=true},horizontalAlignment=Alignment.CenterHorizontally){Text(member.followers.toString(),fontWeight=FontWeight.Bold,fontSize=19.sp);Text("Followers",color=MaterialTheme.colorScheme.primary,style=MaterialTheme.typography.labelSmall)}
+     }
+     Button(onClick={scope.launch{try{val r=api.toggleFollow(member.id);if(r.isSuccessful)following=r.body()?.following?:following}catch(_:Exception){}}},modifier=Modifier.fillMaxWidth()){Text(if(following)"Following" else "Follow")}
+    }}
+   }
+   if(posts.isEmpty())item{Text("No public posts yet.",color=MaterialTheme.colorScheme.onSurfaceVariant,modifier=Modifier.padding(18.dp))}
+   items(posts,key={it.id}){post->Card(shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){Text(post.content.orEmpty());if(post.mediaType=="image"&&!post.mediaUrl.isNullOrBlank())AsyncImage(post.mediaUrl,"Post image",Modifier.fillMaxWidth().heightIn(max=320.dp).clip(RoundedCornerShape(12.dp)));Text("Likes "+post.likes+"   ·   "+post.comments+" comments",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}}
+  }
+ }
+ if(showFollowers)AlertDialog(onDismissRequest={showFollowers=false},title={Text("Followers")},text={
+  Column {
+   LaunchedEffect(member.id){try{val r=api.connections(member.id,"followers");if(r.isSuccessful)followers=r.body()?.members.orEmpty()}catch(_:Exception){}}
+   if(followers.isEmpty())Text("No followers to show yet.")else LazyColumn(Modifier.heightIn(max=320.dp)){items(followers,key={it.id}){f->Row(Modifier.fillMaxWidth().padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){if(!f.avatarUrl.isNullOrBlank())AsyncImage(f.avatarUrl,null,Modifier.size(38.dp).clip(CircleShape));Spacer(Modifier.width(8.dp));Column{Text(f.name,fontWeight=FontWeight.SemiBold);Text("@"+(f.username?:"member"),style=MaterialTheme.typography.labelSmall)}}}}
+  }
+ },confirmButton={TextButton(onClick={showFollowers=false}){Text("Close")}})
 }
 
 @Composable private fun CreateScreen(api:SocialXApi){
