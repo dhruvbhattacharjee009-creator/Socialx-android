@@ -30,10 +30,10 @@ import kotlinx.coroutines.launch
 
 private enum class Destination(val label:String){Home("Home"),Explore("Explore"),Moments("Moments"),Create("Create"),Messages("Messages"),Profile("Profile"),Notifications("Alerts")}
 class MainActivity:ComponentActivity(){
- override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val api=ApiClient.api(applicationContext);setContent{SocialXTheme{SocialXRoot(api)}}}
+ override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val api=ApiClient.api(applicationContext);setContent{var dark by remember{mutableStateOf(true)};SocialXTheme(dark){SocialXRoot(api,{dark=!dark})}}}
 }
 
-@Composable private fun SocialXRoot(api:SocialXApi){
+@Composable private fun SocialXRoot(api:SocialXApi,onThemeToggle:()->Unit){
  var user by remember{mutableStateOf<UserDto?>(null)}
  val signedInUser = user
  var loading by remember{mutableStateOf(true)}
@@ -41,11 +41,11 @@ class MainActivity:ComponentActivity(){
  LaunchedEffect(Unit){try{val r=api.me();if(r.isSuccessful)user=r.body()?.user else if(r.code()!=401)connectionError=r.errorText()}catch(_:Exception){connectionError="Can't connect to SOCIALX. Check your internet connection."};loading=false}
  when{loading->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
  signedInUser==null->AuthScreen(api,{user=it},connectionError)
- else->MainApp(api,signedInUser){user=null}}
+ else->MainApp(api,signedInUser,onThemeToggle){user=null}}
 }
 
 @Composable private fun AuthScreen(api:SocialXApi,onSignedIn:(UserDto)->Unit,initialError:String?){
- var register by remember{mutableStateOf(false)}
+ var register by remember{mutableStateOf(false)}\n var forgotOpen by remember{mutableStateOf(false)}\n var forgotEmail by remember{mutableStateOf("")}\n var forgotBusy by remember{mutableStateOf(false)}\n var forgotMessage by remember{mutableStateOf<String?>(null)}
  var name by remember{mutableStateOf("")};var email by remember{mutableStateOf("")};var password by remember{mutableStateOf("")}
  var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf(initialError)}
  val scope= rememberCoroutineScope()
@@ -68,11 +68,14 @@ class MainActivity:ComponentActivity(){
   }catch(_:Exception){error="Network error. Please try again."};busy=false}}},enabled=!busy&&email.isNotBlank()&&password.isNotBlank()&&(!register||(name.trim().length>=2&&password.length>=10)),modifier=Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(16.dp)){
    if(busy)CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp) else Text(if(register)"Create account" else "Sign in")
   }
+  if(!register)TextButton(onClick={forgotEmail=email;forgotMessage=null;forgotOpen=true},modifier=Modifier.align(Alignment.End)){Text("Forgot password?")}
   TextButton(onClick={register=!register;error=null},modifier=Modifier.align(Alignment.CenterHorizontally)){Text(if(register)"Already have an account? Sign in" else "New to SOCIALX? Create account")}
+  if(forgotOpen)AlertDialog(onDismissRequest={if(!forgotBusy)forgotOpen=false},title={Text("Reset your password")},text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){Text("We'll email you a secure reset link if an account exists for this address.");OutlinedTextField(forgotEmail,{forgotEmail=it},singleLine=true,label={Text("Email address")},keyboardOptions=KeyboardOptions(keyboardType=KeyboardType.Email),modifier=Modifier.fillMaxWidth());if(forgotMessage!=null)Text(forgotMessage!!,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)}},confirmButton={TextButton(enabled=forgotEmail.contains("@")&&!forgotBusy,onClick={scope.launch{forgotBusy=true;forgotMessage=null;try{val r=api.forgotPassword(mapOf("email" to forgotEmail.trim()));forgotMessage=if(r.isSuccessful)"If the account exists, a password reset email is on its way." else r.errorText()}catch(_:Exception){forgotMessage="Couldn't request a reset. Please try again."};forgotBusy=false}}){if(forgotBusy)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)else Text("Send email")}},dismissButton={TextButton(onClick={forgotOpen=false},enabled=!forgotBusy){Text("Close")}})
+
  }
 }
 
-@Composable private fun MainApp(api:SocialXApi,user:UserDto,onSignedOut:()->Unit){
+@Composable private fun MainApp(api:SocialXApi,user:UserDto,onThemeToggle:()->Unit,onSignedOut:()->Unit){
  var selected by remember{mutableStateOf(Destination.Home)}
  val scope= rememberCoroutineScope()
  Scaffold(bottomBar={NavigationBar{Destination.entries.filter{it!=Destination.Notifications}.forEach{d->
@@ -82,7 +85,7 @@ class MainActivity:ComponentActivity(){
   Column(Modifier.fillMaxSize().padding(padding)){
    Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
     Column(Modifier.weight(1f)){Text("SOCIALX",fontSize=22.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp);Text("Connect. Create. Build.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
-    IconButton(onClick={selected=Destination.Notifications}){Icon(Icons.Default.NotificationsNone,"Notifications")}
+    IconButton(onClick=onThemeToggle){Icon(Icons.Default.Contrast,"Switch black / white theme")}\n    IconButton(onClick={selected=Destination.Notifications}){Icon(Icons.Default.NotificationsNone,"Notifications")}
     Text(user.name,style=MaterialTheme.typography.labelMedium)
     IconButton(onClick={scope.launch{try{api.logout()}catch(_:Exception){};ApiClient.clearSession();onSignedOut()}}){Icon(Icons.Default.Logout,"Sign out")}
    }
