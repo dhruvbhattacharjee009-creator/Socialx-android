@@ -24,11 +24,11 @@ import kotlinx.coroutines.launch
   Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
    Column(Modifier.weight(1f)){Text("Notifications",fontSize=26.sp,fontWeight=FontWeight.Bold);Text(if(unread==0)"You're all caught up" else unread.toString()+" unread",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
    TextButton(enabled=unread>0,onClick={scope.launch{try{val r=api.markNotificationsRead();if(r.isSuccessful){unread=0;rows=rows.map{it.copy(readAt=it.readAt?: "read")}}else error=r.errorText()}catch(_:Exception){error="Couldn't update notifications."}}}){Text("Mark all read")}
-   IconButton(onClick={refresh}){Icon(Icons.Default.Refresh,"Refresh")}
+   IconButton(onClick={refresh()}){Icon(Icons.Default.Refresh,"Refresh")}
   }
   when{
    loading&&rows.isEmpty()->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
-   error!=null&&rows.isEmpty()->Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(Icons.Default.CloudOff,null);Text(error!!,color=MaterialTheme.colorScheme.error);TextButton(onClick={refresh}){Text("Try again")}}
+   error!=null&&rows.isEmpty()->Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){Icon(Icons.Default.CloudOff,null);Text(error!!,color=MaterialTheme.colorScheme.error);TextButton(onClick={refresh()}){Text("Try again")}}
    rows.isEmpty()->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.NotificationsNone,null,modifier=Modifier.size(48.dp),tint=MaterialTheme.colorScheme.primary);Text("No notifications yet",fontWeight=FontWeight.SemiBold);Text("Your SOCIALX updates will appear here.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}}
    else->LazyColumn(verticalArrangement=Arrangement.spacedBy(8.dp),contentPadding=PaddingValues(bottom=20.dp)){items(rows,key={it.id}){item->
     Card(colors=CardDefaults.cardColors(containerColor=if(item.readAt==null)MaterialTheme.colorScheme.primaryContainer.copy(alpha=.45f) else MaterialTheme.colorScheme.surface)){
