@@ -84,7 +84,7 @@ class MainActivity:ComponentActivity(){
  val scope= rememberCoroutineScope()
  Scaffold(bottomBar={NavigationBar{Destination.entries.filter{it!=Destination.Notifications&&it!=Destination.Moments}.forEach{d->
   val icon=when(d){Destination.Home->Icons.Default.Home;Destination.Explore->Icons.Default.Explore;Destination.Create->Icons.Default.AddCircle;Destination.Messages->Icons.Default.ChatBubbleOutline;Destination.Profile->Icons.Default.Person;Destination.Moments->Icons.Default.AutoAwesome;Destination.Notifications->Icons.Default.Notifications}
-  NavigationBarItem(selected==d,{selected=d},{Icon(icon,d.label)},label={Text(d.label)})
+  NavigationBarItem(selected==d,{selected=d},{Icon(icon,d.label)},label=null,alwaysShowLabel=false)
  }}}){padding->
   Column(Modifier.fillMaxSize().padding(padding)){
    Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
@@ -148,7 +148,7 @@ class MainActivity:ComponentActivity(){
   catch(_:Exception){commentError="Couldn't publish your comment."}
   sendingComment=false
  }
- Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+ Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
   Column(Modifier.padding(15.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
    Row(verticalAlignment=Alignment.CenterVertically){
     Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Text((post.authorName?:"S").take(1).uppercase(),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer)}
@@ -242,7 +242,7 @@ class MainActivity:ComponentActivity(){
   }
   if(loading)Box(Modifier.fillMaxWidth().weight(1f),contentAlignment=Alignment.Center){CircularProgressIndicator()}
   else{
-   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
+   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surface)){
     Column(Modifier.fillMaxWidth().padding(20.dp),verticalArrangement=Arrangement.spacedBy(10.dp),horizontalAlignment=Alignment.Start){
      if(!profile?.avatarUrl.isNullOrBlank())AsyncImage(profile?.avatarUrl,null,Modifier.size(88.dp).clip(CircleShape))
      else Box(Modifier.size(88.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Text(user.name.take(1).uppercase(),fontSize=30.sp,fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer)}
@@ -256,7 +256,7 @@ class MainActivity:ComponentActivity(){
      if(!profile?.websiteUrl.isNullOrBlank())Text(profile?.websiteUrl.orEmpty(),style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.primary)
     }
    }
-   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(20.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.55f))){
+   Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(14.dp),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceVariant.copy(alpha=.55f))){
     Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
      Text("Make your profile yours",fontWeight=FontWeight.SemiBold)
      Text("Add a short introduction, your interests and where you're learning or building.",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
