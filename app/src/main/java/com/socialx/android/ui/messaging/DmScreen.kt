@@ -80,7 +80,8 @@ private fun InboxScreen(api:SocialXApi,onNew:()->Unit,onOpen:(ConversationDto)->
      val peer=c.participants.firstOrNull()
      val title=peer?.nickname?.takeIf{it.isNotBlank()}?:peer?.name?:c.title?:"Conversation"
      Row(Modifier.fillMaxWidth().clickable{onOpen(c)}.padding(horizontal=16.dp,vertical=12.dp),verticalAlignment=Alignment.CenterVertically){
-      Avatar(peer?.avatarUrl,title,54);Spacer(Modifier.width(13.dp))
+      if(c.type=="group")Box(Modifier.size(54.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Icon(Icons.Default.Groups,null,tint=MaterialTheme.colorScheme.onPrimaryContainer,modifier=Modifier.size(28.dp))}else Avatar(peer?.avatarUrl,title,54)
+      Spacer(Modifier.width(13.dp))
       Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(4.dp)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp);Text(c.lastMessage?.ifBlank{"Say hello 👋"}?:"Say hello 👋",maxLines=1,style=MaterialTheme.typography.bodyMedium,color=MaterialTheme.colorScheme.onSurfaceVariant)}
       Text(timeLabel(c.lastMessageAt?:c.updatedAt),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant);Icon(Icons.Default.ChevronRight,null,tint=MaterialTheme.colorScheme.outline)
      }
@@ -173,7 +174,9 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
  }
  Column(Modifier.fillMaxSize()){
   Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
-   IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")};Avatar(peer?.avatarUrl,title,42);Spacer(Modifier.width(10.dp))
+   IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")}
+   if(conversation.type=="group")Box(Modifier.size(42.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Icon(Icons.Default.Groups,null,tint=MaterialTheme.colorScheme.onPrimaryContainer)}else Avatar(peer?.avatarUrl,title,42)
+   Spacer(Modifier.width(10.dp))
    Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=1);Text(if(conversation.type=="group")"${conversation.participants.size+1} members" else peer?.username?.let{"@$it"}?:"SOCIALX conversation",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
    if(conversation.type!="group")IconButton(onClick={nicknameInput=nickname.orEmpty();nicknameDialog=true}){Icon(Icons.Default.Edit,"Set nickname")}
   }
