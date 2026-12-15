@@ -29,7 +29,7 @@ import com.socialx.android.ui.theme.SocialXTheme
 import com.socialx.android.ui.messaging.DmScreen
 import kotlinx.coroutines.launch
 
-private enum class Destination(val label:String){Home("Home"),Explore("Explore"),Moments("Moments"),Create("Create"),Messages("Messages"),Profile("Profile"),Notifications("Alerts")}
+private enum class Destination(val label:String){Home("Home"),Explore("Explore"),Moments("Moments"),Create("Create"),Messages("Messages"),Profile("Profile"),Notifications("Alerts"),Saved("Saved")}
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);window.attributes=window.attributes.apply{preferredRefreshRate=60f};val api=ApiClient.api(applicationContext);val prefs=getSharedPreferences("socialx_ui",MODE_PRIVATE);setContent{var dark by remember{mutableStateOf(prefs.getBoolean("dark_theme",true))};SocialXTheme(darkTheme=dark,content={SocialXRoot(api,{dark=!dark;prefs.edit().putBoolean("dark_theme",dark).apply()})})}}
 }
@@ -96,6 +96,7 @@ class MainActivity:ComponentActivity(){
    Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
     Column(Modifier.weight(1f)){Text("SOCIALX",fontSize=22.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp);Text("Connect. Create. Build.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     IconButton(onClick=onThemeToggle){Icon(Icons.Default.Contrast,"Switch black / white theme")}
+    IconButton(onClick={selected=Destination.Saved}){Icon(Icons.Default.BookmarkBorder,"Saved posts")}
     IconButton(onClick={selected=Destination.Moments}){Icon(Icons.Default.AutoAwesome,"Moments")}
     IconButton(onClick={selected=Destination.Notifications}){Icon(Icons.Default.NotificationsNone,"Notifications")}
     Text(user.name,style=MaterialTheme.typography.labelMedium)
@@ -116,7 +117,7 @@ class MainActivity:ComponentActivity(){
    confirmButton={TextButton(enabled=!deleteBusy&&deletePassword.length>=10&&deleteConfirmation=="DELETE",onClick={scope.launch{deleteBusy=true;deleteError=null;try{val r=api.deleteAccount(mapOf("password" to deletePassword,"confirmation" to deleteConfirmation));if(r.isSuccessful){ApiClient.clearSession();onSignedOut()}else deleteError=r.errorText()}catch(_:Exception){deleteError="Couldn't delete the account. Check your connection and try again."};deleteBusy=false}}){if(deleteBusy)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)else Text("Permanently delete",color=MaterialTheme.colorScheme.error)}},
    dismissButton={TextButton(enabled=!deleteBusy,onClick={accountSettingsOpen=false}){Text("Cancel")}}
   )
-  when(selected){Destination.Home->FeedScreen(api);Destination.Explore->ExploreScreen(api);Destination.Create->CreateScreen(api);Destination.Profile->ProfileScreen(api,user);Destination.Messages->DmScreen(api,user);Destination.Moments->com.socialx.android.ui.MomentsScreen(api,user);Destination.Notifications->com.socialx.android.ui.NotificationsScreen(api)}
+  when(selected){Destination.Home->FeedScreen(api);Destination.Saved->SavedPostsScreen(api);Destination.Explore->ExploreScreen(api);Destination.Create->CreateScreen(api);Destination.Profile->ProfileScreen(api,user);Destination.Messages->DmScreen(api,user);Destination.Moments->com.socialx.android.ui.MomentsScreen(api,user);Destination.Notifications->com.socialx.android.ui.NotificationsScreen(api)}
   }
  }
 }
@@ -147,6 +148,8 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun PostCard(api:SocialXApi,post:PostDto,liked:Boolean,likes:Int,onLike:()->Unit){
  var reposted by remember(post.id){mutableStateOf(post.reposted)}
+ var saved by remember(post.id){mutableStateOf(post.saved)}
+ var saveBusy by remember(post.id){mutableStateOf(false)}
  var repostCount by remember(post.id){mutableIntStateOf(post.repostCount)}
  var commentCount by remember(post.id){mutableIntStateOf(post.comments)}
  var showComments by remember{mutableStateOf(false)}
@@ -183,6 +186,7 @@ class MainActivity:ComponentActivity(){
    Row(verticalAlignment=Alignment.CenterVertically){
     TextButton(onClick=onLike){Icon(if(liked)Icons.Default.Favorite else Icons.Default.FavoriteBorder,null,tint=if(liked)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.width(5.dp));Text(likes.toString())}
     TextButton(onClick={showComments=true;scope.launch{loadComments()}}){Icon(Icons.Default.ModeComment,null);Spacer(Modifier.width(5.dp));Text(commentCount.toString())}
+    TextButton(enabled=!saveBusy,onClick={scope.launch{saveBusy=true;try{val r=if(saved)api.unsavePost(mapOf("postId" to post.id))else api.savePost(mapOf("postId" to post.id));if(r.isSuccessful)saved=!saved}catch(_:Exception){};saveBusy=false}}){Icon(if(saved)Icons.Default.Bookmark else Icons.Default.BookmarkBorder,null,tint=if(saved)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant);Text(if(saved)"Saved" else "Save")}
     TextButton(onClick={scope.launch{try{val r=if(reposted)api.removeRepost(post.id)else api.repost(post.id,mapOf("note" to ""));if(r.isSuccessful){reposted=r.body()?.reposted?:!reposted;repostCount=r.body()?.count?:repostCount}}catch(_:Exception){}}}){Icon(Icons.Default.Repeat,null,tint=if(reposted)MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.width(5.dp));Text(repostCount.toString())}
    }
   }
@@ -205,6 +209,28 @@ class MainActivity:ComponentActivity(){
    OutlinedTextField(commentDraft,{commentDraft=it.take(1000)},modifier=Modifier.fillMaxWidth(),placeholder={Text("Write a comment…")},maxLines=3)
   }
  },confirmButton={TextButton(enabled=commentDraft.isNotBlank()&&!sendingComment,onClick={scope.launch{sendComment()}}){if(sendingComment)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)else Text("Send")}},dismissButton={TextButton(onClick={showComments=false}){Text("Close")}})
+}
+
+
+@Composable private fun SavedPostsScreen(api:SocialXApi){
+ var posts by remember{mutableStateOf<List<PostDto>>(emptyList())}
+ var loading by remember{mutableStateOf(true)}
+ var error by remember{mutableStateOf<String?>(null)}
+ val scope= rememberCoroutineScope()
+ fun refresh(){scope.launch{loading=true;error=null;try{val r=api.savedPosts();if(r.isSuccessful)posts=r.body()?.posts.orEmpty()else error=r.errorText()}catch(_:Exception){error="Couldn't load saved posts. Check your connection."};loading=false}}
+ LaunchedEffect(Unit){refresh()}
+ Column(Modifier.fillMaxSize()){
+  Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+   Column(Modifier.weight(1f)){Text("Saved posts",fontSize=25.sp,fontWeight=FontWeight.Bold);Text("Your private reading list",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+   IconButton(onClick={refresh}){Icon(Icons.Default.Refresh,"Refresh saved posts")}
+  }
+  when{
+   loading&&posts.isEmpty()->Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+   error!=null&&posts.isEmpty()->Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){Text(error!!,color=MaterialTheme.colorScheme.error);TextButton(onClick={refresh}){Text("Try again")}}
+   posts.isEmpty()->Column(Modifier.fillMaxSize().padding(28.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.BookmarkBorder,null,Modifier.size(42.dp),tint=MaterialTheme.colorScheme.onSurfaceVariant);Spacer(Modifier.height(12.dp));Text("Nothing saved yet",fontWeight=FontWeight.SemiBold);Text("Save useful posts from your feed and they’ll appear here.",color=MaterialTheme.colorScheme.onSurfaceVariant)}
+   else->LazyColumn(contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){items(posts,key={it.id}){post->var liked by remember(post.id){mutableStateOf(post.liked)};var likes by remember(post.id){mutableIntStateOf(post.likes)};PostCard(api,post,liked,likes){scope.launch{try{val r=api.like(post.id);if(r.isSuccessful){liked=(r.body()?.get("liked") as? Boolean)?:!liked;likes=(r.body()?.get("likes") as? Number)?.toInt()?:likes}}catch(_:Exception){}}}}}
+  }
+ }
 }
 
 @Composable private fun ExploreScreen(api:SocialXApi){
