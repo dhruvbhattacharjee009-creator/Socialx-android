@@ -30,6 +30,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import com.socialx.android.data.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -41,12 +43,12 @@ fun DmScreen(api:SocialXApi,currentUser:UserDto){
  when {
   selected!=null->ChatScreen(api,currentUser,selected!!,{selected=null})
   newMessage->NewMessageScreen(api,{newMessage=false}){id->newMessage=false;selected=ConversationDto(id=id)}
-  else->InboxScreen(api,{newMessage=true},{selected=it})
+  else->InboxScreen(api,currentUser,{newMessage=true},{selected=it})
  }
 }
 
 @Composable
-private fun InboxScreen(api:SocialXApi,onNew:()->Unit,onOpen:(ConversationDto)->Unit){
+private fun InboxScreen(api:SocialXApi,user:UserDto,onNew:()->Unit,onOpen:(ConversationDto)->Unit){
  var conversations by remember{mutableStateOf<List<ConversationDto>>(emptyList())}
  var query by remember{mutableStateOf("")}
  var inboxFilter by remember{mutableStateOf("all")}
@@ -62,7 +64,7 @@ private fun InboxScreen(api:SocialXApi,onNew:()->Unit,onOpen:(ConversationDto)->
  var settingsOpen by remember{mutableStateOf(false)}
  val scope= rememberCoroutineScope()
  suspend fun refresh(){
-  try{val r=api.conversations();if(r.isSuccessful){conversations=r.body()?.conversations.orEmpty();error=null}else error=r.errorText()}
+  try{val r=api.conversations();if(r.isSuccessful){val fresh=r.body()?.conversations.orEmpty();conversations=fresh;withContext(Dispatchers.IO){localStore.saveConversations(user.id,fresh)};error=null}else error=r.errorText()}
   catch(_:Exception){error="Couldn't connect to your inbox."}
   loading=false
  }
@@ -155,7 +157,7 @@ private fun NewMessageScreen(api:SocialXApi,onBack:()->Unit,onOpened:(String)->U
 @OptIn(ExperimentalFoundationApi::class)
 private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBack:()->Unit){
  var conversation by remember{mutableStateOf(initial)}
- var messages by remember{mutableStateOf<List<MessageDto>>(emptyList())}
+ var messages by remember{mutableStateOf<List<MessageDto>>(emptyList())}\n var showingLocalCache by remember{mutableStateOf(false)}
  var draft by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)}
  var sending by remember{mutableStateOf(false)};var error by remember{mutableStateOf<String?>(null)}
  var nickname by remember{mutableStateOf<String?>(null)};var nicknameDialog by remember{mutableStateOf(false)};var nicknameInput by remember{mutableStateOf("")}
@@ -176,7 +178,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
  val peer=conversation.participants.firstOrNull()
  val title=if(conversation.type=="group")conversation.title?: "Group chat" else nickname?.takeIf{it.isNotBlank()}?:peer?.nickname?.takeIf{it.isNotBlank()}?:peer?.name?: "Conversation"
  suspend fun load(){
-  try{val r=api.messages(conversation.id);if(r.isSuccessful){messages=r.body()?.messages.orEmpty();error=null}else error=r.errorText()}
+  try{val r=api.messages(conversation.id);if(r.isSuccessful){messages=r.body()?.messages.orEmpty();withContext(Dispatchers.IO){localStore.saveMessages(user.id,conversation.id,messages)};showingLocalCache=false;error=null}else error=r.errorText()}
   catch(_:Exception){error="Connection lost. Trying to reconnect…"}
   loading=false
  }
@@ -231,7 +233,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
     }
    }
   }
-  if(error!=null&&messages.isNotEmpty())Text(error!!,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=14.dp))
+  if(showingLocalCache)Text("Showing saved messages · syncing when connected",style=MaterialTheme.typography.labelSmall,color=if(doomsday)goldText else MaterialTheme.colorScheme.primary,modifier=Modifier.padding(horizontal=14.dp,vertical=3.dp))\n  if(error!=null&&messages.isNotEmpty())Text(error!!,style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.error,modifier=Modifier.padding(horizontal=14.dp))
   Row(Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(horizontal=10.dp,vertical=8.dp),verticalAlignment=Alignment.Bottom){
    OutlinedTextField(draft,{if(it.length<=4000)draft=it},placeholder={Text("Message…")},maxLines=5,shape=RoundedCornerShape(24.dp),modifier=Modifier.weight(1f),keyboardOptions=KeyboardOptions(imeAction=ImeAction.Send),keyboardActions=KeyboardActions(onSend={scope.launch{send()}}))
    Spacer(Modifier.width(8.dp))
