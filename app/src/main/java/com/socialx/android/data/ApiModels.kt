@@ -41,7 +41,10 @@ data class ProfileDto(
     @SerializedName("avatar_url") val avatarUrl: String? = null,
     @SerializedName("cover_url") val coverUrl: String? = null,
     @SerializedName("website_url") val websiteUrl: String? = null,
-    @SerializedName("is_discoverable") val isDiscoverable: Boolean = true
+    @SerializedName("is_discoverable") val isDiscoverable: Boolean = true,
+    @SerializedName("followers_count") val followers: Int = 0,
+    @SerializedName("following_count") val following: Int = 0,
+    @SerializedName("posts_count") val postCount: Int = 0
 )
 data class MembersResponse(val members: List<MemberDto> = emptyList(), val error: String? = null)
 data class MemberDto(
