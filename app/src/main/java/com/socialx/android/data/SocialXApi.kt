@@ -1,0 +1,32 @@
+package com.socialx.android.data
+import android.content.Context
+import com.google.gson.Gson
+import okhttp3.OkHttpClient
+import retrofit2.Response
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+import retrofit2.http.*
+interface SocialXApi {
+ @POST("api/auth/login") suspend fun login(@Body body:Map<String,String>):Response<AuthResponse>
+ @POST("api/auth/register") suspend fun register(@Body body:Map<String,String>):Response<AuthResponse>
+ @POST("api/auth/logout") suspend fun logout():Response<Map<String,Any>>
+ @GET("api/auth/me") suspend fun me():Response<AuthResponse>
+ @GET("api/posts") suspend fun posts(@Query("feed") feed:String):Response<FeedResponse>
+ @GET("api/profile") suspend fun profile():Response<ProfileResponse>
+ @GET("api/discover") suspend fun discover(@Query("q") query:String=""):Response<MembersResponse>
+ @POST("api/users/{id}/follow") suspend fun toggleFollow(@Path("id") id:String):Response<FollowResponse>
+}
+object ApiClient {
+ @Volatile private var instance:SocialXApi?=null
+ @Volatile private var cookieJar:SessionCookieJar?=null
+ fun api(context:Context):SocialXApi=instance?:synchronized(this){instance?:run{
+  val jar=SessionCookieJar(context.applicationContext);cookieJar=jar
+  val client=OkHttpClient.Builder().cookieJar(jar).connectTimeout(20,java.util.concurrent.TimeUnit.SECONDS).readTimeout(25,java.util.concurrent.TimeUnit.SECONDS).writeTimeout(20,java.util.concurrent.TimeUnit.SECONDS).build()
+  Retrofit.Builder().baseUrl(com.socialx.android.BuildConfig.SOCIALX_API_BASE_URL).client(client).addConverterFactory(GsonConverterFactory.create(Gson())).build().create(SocialXApi::class.java).also{instance=it}
+ }}
+ fun clearSession(){cookieJar?.clear()}
+}
+suspend fun <T> Response<T>.errorText():String {
+ val raw=errorBody()?.string()
+ return try{Gson().fromJson(raw,Map::class.java)?.get("error")?.toString()?: "Request failed."}catch(_:Exception){"Request failed."}
+}
