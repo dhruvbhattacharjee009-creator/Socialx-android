@@ -18,6 +18,6 @@ private val PureWhite = lightColorScheme(
  surfaceVariant=Color(0xFFF2F2F2),onSurface=Color(0xFF111111),onSurfaceVariant=Color(0xFF666666),
  outline=Color(0xFFBDBDBD),outlineVariant=Color(0xFFE4E4E4),error=Color(0xFFB3261E)
 )
-@Composable fun SocialXTheme(darkTheme:Boolean=true,content:@Composable()->Unit){
+@Composable fun SocialXTheme(darkTheme:Boolean=true,content: @Composable () -> Unit){
  MaterialTheme(colorScheme=if(darkTheme)PureBlack else PureWhite,typography=androidx.compose.material3.Typography(),content=content)
 }
