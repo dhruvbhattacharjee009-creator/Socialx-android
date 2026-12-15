@@ -150,6 +150,11 @@ class MainActivity:ComponentActivity(){
  var reposted by remember(post.id){mutableStateOf(post.reposted)}
  var saved by remember(post.id){mutableStateOf(post.saved)}
  var saveBusy by remember(post.id){mutableStateOf(false)}
+ var reportOpen by remember{mutableStateOf(false)}
+ var reportReason by remember{mutableStateOf("spam")}
+ var reportDetails by remember{mutableStateOf("")}
+ var reportBusy by remember{mutableStateOf(false)}
+ var reportMessage by remember{mutableStateOf<String?>(null)}
  var repostCount by remember(post.id){mutableIntStateOf(post.repostCount)}
  var commentCount by remember(post.id){mutableIntStateOf(post.comments)}
  var showComments by remember{mutableStateOf(false)}
@@ -178,6 +183,7 @@ class MainActivity:ComponentActivity(){
     Box(Modifier.size(40.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer),contentAlignment=Alignment.Center){Text((post.authorName?:"S").take(1).uppercase(),fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.onPrimaryContainer)}
     Spacer(Modifier.width(10.dp));Column(Modifier.weight(1f)){Text(post.authorName?:"SOCIALX member",fontWeight=FontWeight.SemiBold);Text("@"+(post.handle?:"member"),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
     if(post.repostedByName!=null)Text("Reposted",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.primary)
+    IconButton(onClick={reportOpen=true;reportMessage=null}){Icon(Icons.Default.Flag,"Report post")}
    }
    if(!post.repostNote.isNullOrBlank())Text(post.repostNote,fontWeight=FontWeight.Medium)
    if(!post.content.isNullOrBlank())Text(post.content,style=MaterialTheme.typography.bodyLarge)
@@ -191,6 +197,22 @@ class MainActivity:ComponentActivity(){
    }
   }
  }
+
+ if(reportOpen)AlertDialog(
+  onDismissRequest={if(!reportBusy)reportOpen=false},
+  title={Text("Report this post")},
+  text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+   Text("Choose the reason that best describes the issue. Reports are private.")
+   listOf("spam" to "Spam","harassment" to "Harassment","hate_or_abuse" to "Hate or abuse","impersonation" to "Impersonation","inappropriate_content" to "Inappropriate content","scam_or_fraud" to "Scam or fraud","other" to "Other").forEach{(value,label)->
+    Row(verticalAlignment=Alignment.CenterVertically,modifier=Modifier.fillMaxWidth().clickable{reportReason=value}){RadioButton(selected=reportReason==value,onClick={reportReason=value});Text(label)}
+   }
+   OutlinedTextField(reportDetails,{reportDetails=it.take(1000)},label={Text("Additional details (optional)")},modifier=Modifier.fillMaxWidth(),maxLines=3)
+   if(reportMessage!=null)Text(reportMessage!!,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.error)
+  }},
+  confirmButton={TextButton(enabled=!reportBusy,onClick={scope.launch{reportBusy=true;reportMessage=null;try{val r=api.reportContent(mapOf("targetType" to "post","targetId" to post.id,"reason" to reportReason,"details" to reportDetails));if(r.isSuccessful){reportOpen=false;reportDetails=""}else reportMessage=r.errorText()}catch(_:Exception){reportMessage="Couldn't submit the report. Try again."};reportBusy=false}}){if(reportBusy)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)else Text("Submit report")}},
+  dismissButton={TextButton(enabled=!reportBusy,onClick={reportOpen=false}){Text("Cancel")}}
+ )
+
  if(showComments)AlertDialog(onDismissRequest={showComments=false},title={Text("Comments · $commentCount")},text={
   Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
    when{
