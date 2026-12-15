@@ -148,7 +148,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
  var selectedMessage by remember{mutableStateOf<MessageDto?>(null)}
  val scope= rememberCoroutineScope();val listState= rememberLazyListState()
  val peer=conversation.participants.firstOrNull()
- val title=nickname?.takeIf{it.isNotBlank()}?:peer?.nickname?.takeIf{it.isNotBlank()}?:peer?.name?:"Conversation"
+ val title=if(conversation.type=="group")conversation.title?: "Group chat" else nickname?.takeIf{it.isNotBlank()}?:peer?.nickname?.takeIf{it.isNotBlank()}?:peer?.name?: "Conversation"
  suspend fun load(){
   try{val r=api.messages(conversation.id);if(r.isSuccessful){messages=r.body()?.messages.orEmpty();error=null}else error=r.errorText()}
   catch(_:Exception){error="Connection lost. Trying to reconnect…"}
@@ -174,7 +174,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
  Column(Modifier.fillMaxSize()){
   Row(Modifier.fillMaxWidth().padding(horizontal=6.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically){
    IconButton(onClick=onBack){Icon(Icons.Default.ArrowBack,"Back")};Avatar(peer?.avatarUrl,title,42);Spacer(Modifier.width(10.dp))
-   Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=1);Text(peer?.username?.let{"@$it"}?:"SOCIALX conversation",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+   Column(Modifier.weight(1f)){Text(title,fontWeight=FontWeight.SemiBold,fontSize=16.sp,maxLines=1);Text(if(conversation.type=="group")"${conversation.participants.size+1} members" else peer?.username?.let{"@$it"}?:"SOCIALX conversation",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
    if(conversation.type!="group")IconButton(onClick={nicknameInput=nickname.orEmpty();nicknameDialog=true}){Icon(Icons.Default.Edit,"Set nickname")}
   }
   HorizontalDivider()
