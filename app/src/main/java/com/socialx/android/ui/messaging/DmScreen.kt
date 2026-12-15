@@ -1,5 +1,7 @@
 package com.socialx.android.ui.messaging
 
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -119,12 +121,14 @@ private fun NewMessageScreen(api:SocialXApi,onBack:()->Unit,onOpened:(String)->U
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBack:()->Unit){
  var conversation by remember{mutableStateOf(initial)}
  var messages by remember{mutableStateOf<List<MessageDto>>(emptyList())}
  var draft by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)}
  var sending by remember{mutableStateOf(false)};var error by remember{mutableStateOf<String?>(null)}
  var nickname by remember{mutableStateOf<String?>(null)};var nicknameDialog by remember{mutableStateOf(false)};var nicknameInput by remember{mutableStateOf("")}
+ var selectedMessage by remember{mutableStateOf<MessageDto?>(null)}
  val scope= rememberCoroutineScope();val listState= rememberLazyListState()
  val peer=conversation.participants.firstOrNull()
  val title=nickname?.takeIf{it.isNotBlank()}?:peer?.nickname?.takeIf{it.isNotBlank()}?:peer?.name?:"Conversation"
@@ -160,6 +164,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
   Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.secondaryContainer.copy(alpha=.55f)).padding(horizontal=14.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){Icon(Icons.Default.Timer,null,modifier=Modifier.size(16.dp),tint=MaterialTheme.colorScheme.onSecondaryContainer);Spacer(Modifier.width(7.dp));Text("Messages disappear after 72 hours",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSecondaryContainer)}
   when{
    loading&&messages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){CircularProgressIndicator()}
+   error!=null&&messages.isEmpty()->Column(Modifier.weight(1f).fillMaxWidth().padding(24.dp),verticalArrangement=Arrangement.Center,horizontalAlignment=Alignment.CenterHorizontally){Icon(Icons.Default.CloudOff,null,tint=MaterialTheme.colorScheme.error,modifier=Modifier.size(40.dp));Text(error!!,color=MaterialTheme.colorScheme.error);TextButton(onClick={scope.launch{loading=true;load()}}){Text("Try again")}}
    messages.isEmpty()->Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center){Column(horizontalAlignment=Alignment.CenterHorizontally){Avatar(peer?.avatarUrl,title,68);Spacer(Modifier.height(12.dp));Text("You're connected",fontWeight=FontWeight.Bold,fontSize=20.sp);Text("Send a message to start chatting.",color=MaterialTheme.colorScheme.onSurfaceVariant)}}
    else->LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,contentPadding=PaddingValues(horizontal=14.dp,vertical=14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
     items(messages,key={it.id}){m->
@@ -167,7 +172,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
      Column(Modifier.fillMaxWidth(),horizontalAlignment=if(mine)Alignment.End else Alignment.Start){
       Row(verticalAlignment=Alignment.Bottom,horizontalArrangement=if(mine)Arrangement.End else Arrangement.Start){
        if(!mine){Avatar(m.senderAvatarUrl,m.senderName?:title,28);Spacer(Modifier.width(7.dp))}
-       Surface(color=if(mine)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=if(mine)18.dp else 5.dp,bottomEnd=if(mine)5.dp else 18.dp),modifier=Modifier.widthIn(max=300.dp)){
+       Surface(color=if(mine)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,shape=RoundedCornerShape(topStart=18.dp,topEnd=18.dp,bottomStart=if(mine)18.dp else 5.dp,bottomEnd=if(mine)5.dp else 18.dp),modifier=Modifier.widthIn(max=300.dp).combinedClickable(onClick={},onLongClick={if(mine)selectedMessage=m}){
         Text(m.content,Modifier.padding(horizontal=14.dp,vertical=10.dp),color=if(mine)MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
        }
       }
@@ -183,6 +188,7 @@ private fun ChatScreen(api:SocialXApi,user:UserDto,initial:ConversationDto,onBac
    FilledIconButton(enabled=draft.isNotBlank()&&!sending,onClick={scope.launch{send()}},modifier=Modifier.padding(bottom=4.dp).size(48.dp)){if(sending)CircularProgressIndicator(Modifier.size(18.dp),strokeWidth=2.dp)else Icon(Icons.Default.Send,"Send message")}
   }
  }
+ if(selectedMessage!=null)AlertDialog(onDismissRequest={selectedMessage=null},title={Text("Unsend message?")},text={Text("This message will be removed from the conversation.")},confirmButton={TextButton(onClick={scope.launch{val target=selectedMessage;if(target!=null){try{val r=api.unsendMessage(conversation.id,target.id);if(r.isSuccessful)messages=messages.filterNot{it.id==target.id}else error=r.errorText()}catch(_:Exception){error="Couldn't unsend this message."}};selectedMessage=null}}){Text("Unsend",color=MaterialTheme.colorScheme.error)}},dismissButton={TextButton(onClick={selectedMessage=null}){Text("Cancel")}})
  if(nicknameDialog)AlertDialog(onDismissRequest={nicknameDialog=false},title={Text("Nickname")},text={OutlinedTextField(nicknameInput,{nicknameInput=it.take(40)},label={Text("Name shown in this chat")},singleLine=true)},confirmButton={TextButton(onClick={scope.launch{try{val r=api.setNickname(conversation.id,mapOf("nickname" to nicknameInput.trim()));if(r.isSuccessful){nickname=r.body()?.nickname;nicknameDialog=false}else error=r.errorText()}catch(_:Exception){error="Couldn't save nickname."}}}){Text("Save")}},dismissButton={TextButton(onClick={nicknameDialog=false}){Text("Cancel")}})
 }
 

@@ -22,6 +22,7 @@ interface SocialXApi {
  @POST("api/conversations") suspend fun createConversation(@Body body:Map<String,Any>):Response<ConversationCreatedResponse>
  @GET("api/conversations/{id}/messages") suspend fun messages(@Path("id") id:String):Response<MessagesResponse>
  @POST("api/conversations/{id}/messages") suspend fun sendMessage(@Path("id") id:String,@Body body:Map<String,String>):Response<SentMessageResponse>
+ @DELETE("api/conversations/{id}/messages/{messageId}") suspend fun unsendMessage(@Path("id") id:String,@Path("messageId") messageId:String):Response<Map<String,Any>>
  @GET("api/conversations/{id}/nickname") suspend fun nickname(@Path("id") id:String):Response<NicknameResponse>
  @PUT("api/conversations/{id}/nickname") suspend fun setNickname(@Path("id") id:String,@Body body:Map<String,String>):Response<NicknameResponse>
  @GET("api/settings") suspend fun settings():Response<ReadReceiptSettings>
