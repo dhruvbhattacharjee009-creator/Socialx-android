@@ -29,6 +29,8 @@ data class PostDto(
 )
 
 data class ProfileResponse(val profile: ProfileDto? = null, val user: UserDto? = null, val error: String? = null)
+data class PublicProfileResponse(val profile: ProfileDto? = null, val posts: List<PostDto> = emptyList(), val projects: List<ProjectDto> = emptyList(), val error: String? = null)
+data class ProjectDto(val id:String,val title:String,val summary:String?=null,val category:String?=null,val status:String?=null,@SerializedName("looking_for") val lookingFor:String?=null,@SerializedName("update_count") val updateCount:Int=0)
 data class ProfileDto(
     val username: String? = null,
     val headline: String? = null,
