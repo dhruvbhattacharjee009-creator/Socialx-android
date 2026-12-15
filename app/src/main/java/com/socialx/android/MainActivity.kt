@@ -82,6 +82,11 @@ class MainActivity:ComponentActivity(){
 
 @Composable private fun MainApp(api:SocialXApi,user:UserDto,onThemeToggle:()->Unit,onSignedOut:()->Unit){
  var selected by remember{mutableStateOf(Destination.Home)}
+ var accountSettingsOpen by remember{mutableStateOf(false)}
+ var deletePassword by remember{mutableStateOf("")}
+ var deleteConfirmation by remember{mutableStateOf("")}
+ var deleteBusy by remember{mutableStateOf(false)}
+ var deleteError by remember{mutableStateOf<String?>(null)}
  val scope= rememberCoroutineScope()
  Scaffold(bottomBar={NavigationBar{Destination.entries.filter{it!=Destination.Notifications&&it!=Destination.Moments}.forEach{d->
   val icon=when(d){Destination.Home->Icons.Default.Home;Destination.Explore->Icons.Default.Explore;Destination.Create->Icons.Default.AddCircle;Destination.Messages->Icons.Default.ChatBubbleOutline;Destination.Profile->Icons.Default.Person;Destination.Moments->Icons.Default.AutoAwesome;Destination.Notifications->Icons.Default.Notifications}
@@ -94,9 +99,24 @@ class MainActivity:ComponentActivity(){
     IconButton(onClick={selected=Destination.Moments}){Icon(Icons.Default.AutoAwesome,"Moments")}
     IconButton(onClick={selected=Destination.Notifications}){Icon(Icons.Default.NotificationsNone,"Notifications")}
     Text(user.name,style=MaterialTheme.typography.labelMedium)
+    IconButton(onClick={accountSettingsOpen=true}){Icon(Icons.Default.Settings,"Account settings")}
     IconButton(onClick={scope.launch{try{api.logout()}catch(_:Exception){};ApiClient.clearSession();onSignedOut()}}){Icon(Icons.Default.Logout,"Sign out")}
    }
-   when(selected){Destination.Home->FeedScreen(api);Destination.Explore->ExploreScreen(api);Destination.Create->CreateScreen(api);Destination.Profile->ProfileScreen(api,user);Destination.Messages->DmScreen(api,user);Destination.Moments->com.socialx.android.ui.MomentsScreen(api,user);Destination.Notifications->com.socialx.android.ui.NotificationsScreen(api)}
+   if(accountSettingsOpen)AlertDialog(
+   onDismissRequest={if(!deleteBusy)accountSettingsOpen=false},
+   title={Text("Account settings")},
+   text={Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
+    Text("Manage your SOCIALX account. Password reset is available from the sign-in screen.")
+    Text("Delete account",fontWeight=FontWeight.Bold,color=MaterialTheme.colorScheme.error)
+    Text("This permanently removes your profile, posts, connections and messages. This cannot be undone.",style=MaterialTheme.typography.bodySmall)
+    OutlinedTextField(deletePassword,{deletePassword=it;deleteError=null},label={Text("Current password")},singleLine=true,visualTransformation=PasswordVisualTransformation(),modifier=Modifier.fillMaxWidth())
+    OutlinedTextField(deleteConfirmation,{deleteConfirmation=it;deleteError=null},label={Text("Type DELETE to confirm")},singleLine=true,modifier=Modifier.fillMaxWidth())
+    if(deleteError!=null)Text(deleteError!!,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+   }},
+   confirmButton={TextButton(enabled=!deleteBusy&&deletePassword.length>=10&&deleteConfirmation=="DELETE",onClick={scope.launch{deleteBusy=true;deleteError=null;try{val r=api.deleteAccount(mapOf("password" to deletePassword,"confirmation" to deleteConfirmation));if(r.isSuccessful){ApiClient.clearSession();onSignedOut()}else deleteError=r.errorText()}catch(_:Exception){deleteError="Couldn't delete the account. Check your connection and try again."};deleteBusy=false}}){if(deleteBusy)CircularProgressIndicator(Modifier.size(16.dp),strokeWidth=2.dp)else Text("Permanently delete",color=MaterialTheme.colorScheme.error)}},
+   dismissButton={TextButton(enabled=!deleteBusy,onClick={accountSettingsOpen=false}){Text("Cancel")}}
+  )
+  when(selected){Destination.Home->FeedScreen(api);Destination.Explore->ExploreScreen(api);Destination.Create->CreateScreen(api);Destination.Profile->ProfileScreen(api,user);Destination.Messages->DmScreen(api,user);Destination.Moments->com.socialx.android.ui.MomentsScreen(api,user);Destination.Notifications->com.socialx.android.ui.NotificationsScreen(api)}
   }
  }
 }
