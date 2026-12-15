@@ -2,7 +2,9 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <application
         android:allowBackup="false"
-        android:label="SOCIALX"\n        android:icon="@drawable/ic_socialx_foreground"\n        android:roundIcon="@drawable/ic_socialx_foreground"
+        android:label="SOCIALX"
+        android:icon="@drawable/ic_socialx_foreground"
+        android:roundIcon="@drawable/ic_socialx_foreground"
         android:theme="@android:style/Theme.Material.Light.NoActionBar"
         android:usesCleartextTraffic="false">
         <activity
