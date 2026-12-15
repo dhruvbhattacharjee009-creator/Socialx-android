@@ -28,7 +28,7 @@ import com.socialx.android.ui.theme.SocialXTheme
 import com.socialx.android.ui.messaging.DmScreen
 import kotlinx.coroutines.launch
 
-private enum class Destination(val label:String){Home("Home"),Explore("Explore"),Create("Create"),Messages("Messages"),Profile("Profile")}
+private enum class Destination(val label:String){Home("Home"),Explore("Explore"),Moments("Moments"),Create("Create"),Messages("Messages"),Profile("Profile"),Notifications("Alerts")}
 class MainActivity:ComponentActivity(){
  override fun onCreate(savedInstanceState:Bundle?){super.onCreate(savedInstanceState);val api=ApiClient.api(applicationContext);setContent{SocialXTheme{SocialXRoot(api)}}}
 }
@@ -76,16 +76,17 @@ class MainActivity:ComponentActivity(){
  var selected by remember{mutableStateOf(Destination.Home)}
  val scope= rememberCoroutineScope()
  Scaffold(bottomBar={NavigationBar{Destination.entries.forEach{d->
-  val icon=when(d){Destination.Home->Icons.Default.Home;Destination.Explore->Icons.Default.Explore;Destination.Create->Icons.Default.AddCircle;Destination.Messages->Icons.Default.ChatBubbleOutline;Destination.Profile->Icons.Default.Person}
+  val icon=when(d){Destination.Home->Icons.Default.Home;Destination.Explore->Icons.Default.Explore;Destination.Create->Icons.Default.AddCircle;Destination.Messages->Icons.Default.ChatBubbleOutline;Destination.Profile->Icons.Default.Person;Destination.Moments->Icons.Default.AutoAwesome;Destination.Notifications->Icons.Default.Notifications}
   NavigationBarItem(selected==d,{selected=d},{Icon(icon,d.label)},label={Text(d.label)})
  }}}){padding->
   Column(Modifier.fillMaxSize().padding(padding)){
    Row(Modifier.fillMaxWidth().padding(horizontal=18.dp,vertical=10.dp),verticalAlignment=Alignment.CenterVertically){
     Column(Modifier.weight(1f)){Text("SOCIALX",fontSize=22.sp,fontWeight=FontWeight.Black,letterSpacing=1.2.sp);Text("Connect. Create. Build.",style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onSurfaceVariant)}
+    IconButton(onClick={selected=Destination.Notifications}){Icon(Icons.Default.NotificationsNone,"Notifications")}
     Text(user.name,style=MaterialTheme.typography.labelMedium)
     IconButton(onClick={scope.launch{try{api.logout()}catch(_:Exception){};ApiClient.clearSession();onSignedOut()}}){Icon(Icons.Default.Logout,"Sign out")}
    }
-   when(selected){Destination.Home->FeedScreen(api);Destination.Explore->ExploreScreen(api);Destination.Create->CreateScreen(api);Destination.Profile->ProfileScreen(api,user);Destination.Messages->DmScreen(api,user)}
+   when(selected){Destination.Home->FeedScreen(api);Destination.Explore->ExploreScreen(api);Destination.Create->CreateScreen(api);Destination.Profile->ProfileScreen(api,user);Destination.Messages->DmScreen(api,user);Destination.Moments->com.socialx.android.ui.MomentsScreen(api,user);Destination.Notifications->com.socialx.android.ui.NotificationsScreen(api)}
   }
  }
 }
