@@ -1,19 +1,30 @@
 # SOCIALX for Android
 
-Native Android client for SOCIALX, built with Kotlin and Jetpack Compose.
+Native Android client for SOCIALX, built with Kotlin, Jetpack Compose and Material 3.
 
-## Direction
-- Native Android UI (no WebView wrapper)
-- Kotlin + Jetpack Compose + Material 3
-- MVVM with repositories and Retrofit
-- Reuse the existing SOCIALX API and Neon-backed account system
-- Mobile-first performance, including lower-memory Android devices
+## Included
 
-## Build
-Open this repository in Android Studio and run the `app` configuration. GitHub Actions will build a debug APK on pushes to `main`.
+- Existing SOCIALX account sign-in and registration
+- Persistent session cookies stored with Android encrypted preferences
+- Discover and Following feeds
+- Create text posts and appreciate posts
+- Search members and follow / unfollow
+- Profile viewing and editing
+- Native direct messages with member search
+- Conversation search, profile photos, contact nicknames and read receipts
+- Message refresh, 72-hour expiry notice and silent unsend for your own messages
+- Paper-inspired light theme and a matching dark theme
 
 ## Backend
-The app will connect to the existing SOCIALX deployment/API. Configure the API base URL through Gradle configuration; do not put credentials or private keys in the APK.
 
-## Status
-Foundation scaffold in progress. Authentication and API contracts will be connected before enabling production account flows.
+Uses the existing production SOCIALX API at `https://socialx-architect-320f.vercel.app/` and the existing account/database system. This Android app does not create a separate user database.
+
+## Build
+
+GitHub Actions builds a debug APK on every push to `main`. Open the latest successful workflow run in the Actions tab and download the `SOCIALX-Android-debug` artifact.
+
+For local builds, open the repository in Android Studio and run the `app` configuration with JDK 17 and Gradle 8.13.
+
+## Current scope
+
+The native client is a focused mobile version of the core SOCIALX experience. Advanced features that need additional backend/API work (for example media uploads, message attachments, group chat creation, comments and notifications UI) are not represented as completed features yet. Test the APK on a real Android device before public release.

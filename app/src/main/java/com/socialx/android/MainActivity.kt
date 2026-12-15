@@ -65,7 +65,7 @@ class MainActivity:ComponentActivity(){
   Button(onClick={if(!busy){busy=true;error=null;scope.launch{try{
    val r=if(register)api.register(mapOf("name" to name.trim(),"email" to email.trim(),"password" to password)) else api.login(mapOf("email" to email.trim(),"password" to password))
    if(r.isSuccessful&&r.body()?.user!=null)onSignedIn(r.body()!!.user!!) else error=r.errorText()
-  }catch(_:Exception){error="Network error. Please try again."};busy=false}}},enabled=!busy&&email.isNotBlank()&&password.isNotBlank()&&(!register||name.trim().length>=2),modifier=Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(16.dp)){
+  }catch(_:Exception){error="Network error. Please try again."};busy=false}}},enabled=!busy&&email.isNotBlank()&&password.isNotBlank()&&(!register||(name.trim().length>=2&&password.length>=10)),modifier=Modifier.fillMaxWidth().height(52.dp),shape=RoundedCornerShape(16.dp)){
    if(busy)CircularProgressIndicator(Modifier.size(20.dp),strokeWidth=2.dp) else Text(if(register)"Create account" else "Sign in")
   }
   TextButton(onClick={register=!register;error=null},modifier=Modifier.align(Alignment.CenterHorizontally)){Text(if(register)"Already have an account? Sign in" else "New to SOCIALX? Create account")}
